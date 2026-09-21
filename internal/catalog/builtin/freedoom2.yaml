@@ -1,0 +1,9 @@
+id: 6939d3dd7aad
+name: Freedoom Phase 2
+author: The Freedoom Project
+description: |
+  Free and complete megawad compatible with Doom II: 32 maps with original graphics,
+  sounds and music, released under the BSD licence. It is also the IWAD many mods run
+  on, Ashes included.
+command:
+  - [-iwad, freedoom2]

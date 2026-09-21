@@ -1,0 +1,19 @@
+id: a5817a10bfea
+name: The Adventures of Square
+author: BigBrik Games
+description: |
+  Standalone game on the GZDoom engine: episodes 1 and 2, version 2.1 (2019).
+  No Doom IWAD is needed: square1.pk3 is the IWAD itself.
+files:
+  # Official download, 42 MiB. The address stays on plain http because the site answers nothing at
+  # all on https. What makes that acceptable is the sha256 below: a download that arrives altered
+  # does not match it and is refused rather than installed. square1.pk3 carries its own hash too,
+  # so the file that ends up in files/ is checked again on the way out of the archive. The archive
+  # also holds CHANGELOG.txt, which the game does not need.
+  - url: http://adventuresofsquare.com/downloads/square-ep2-pk3-2.1.zip
+    sha256: "6cd3167f7d9eeb1ca288997d5a9d7d3a489563e4576ba36a9fc35501c91a0ea5"
+    load:
+      - path: square1.pk3
+        sha256: "d076ed44f8d4ec11b2d68f95bd851192e8c7b4a103417e2558825d51447b6901"
+command:
+  - [-iwad, square1.pk3]

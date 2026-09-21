@@ -1,0 +1,18 @@
+# Same id as the entry built into the binary: this one replaces it.
+id: 6939d3dd7aad
+name: Freedoom Phase 2
+author: The Freedoom Project
+description: |
+  Free and complete megawad compatible with Doom II: 32 maps with original graphics,
+  sounds and music, BSD licence.
+
+  Same torrent as Phase 1: it is downloaded once and each game takes its own file out of it.
+files:
+  # Same torrent, same webseed and same metadata source as Phase 1: only the file picked out
+  # changes.
+  - url: "magnet:?xt=urn:btih:2f745c1f27b6bd033f5f312e372e65e318305e18&dn=Freedoom&tr=udp%3A%2F%2Ftracker.openbittorrent.com%3A6969%2Fannounce&ws=http%3A%2F%2F127.0.0.1%3A34321%2F&xs=http%3A%2F%2F127.0.0.1%3A34321%2Ffreedoom.torrent"
+    load:
+      - path: Freedoom/freedoom2.wad
+        sha256: "a8772e088847032510d97ba2312406a6998f21cbab44d4ff10696faa9c0ecd4b"
+command:
+  - [-iwad, freedoom2.wad]

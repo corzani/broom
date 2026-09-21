@@ -1,0 +1,30 @@
+id: 863d3db8fb74
+name: "Ashes: Afterglow"
+description: |
+  Second episode of Ashes. Version 1.16, from the Ashes Standalone 1.51 package.
+files:
+  # The whole Ashes Standalone 1.51 package, 666 MiB. All three Ashes games come out of this one
+  # archive and carry the same sha256, so broom fetches it once and the other two find it already
+  # in the download cache. The package also ships Freedoom 0.12.1, which broom ignores: the IWAD
+  # comes from shared/.
+  #
+  # The URL ends in a moddb identifier rather than in the file, so name: says what it is. Every
+  # extracted file carries its own sha256 as well, so what lands in files/ is checked one by one
+  # and not only as a part of the archive.
+  - url: https://www.moddb.com/downloads/mirror/226759/130/55de78eaa96945d6bd185b802e919340
+    name: AshesStandalone_V1_51.zip
+    sha256: "328cfd64e5d7ea96d78bef94fb9c4017174e751526c4581c1632918227f7cb35"
+    load:
+      - path: AshesStandalone_V1_51/Resources/gzdoom-ashes.ini
+        sha256: "cfdf58dc3617abda2aca26ab340ea35ef811dfc76f366095e534d395490a9c28"
+      - path: AshesStandalone_V1_51/Resources/AshesSAMenu.pk3
+        sha256: "04f22efd9c6d2ab44f0629684d337214988ca6a09b79404dd70aa62c832d0e14"
+      - path: AshesStandalone_V1_51/Resources/lightmodepatch.pk3
+        sha256: "375139a58596b70d286337698a1209aad482b9a5f998a9fdb7f75d5b2c5e4bb3"
+      - path: AshesStandalone_V1_51/Resources/AshesAfterglow1_16.pk3
+        sha256: "4fdc69e7a55b9c002c8191e723a55050974c0216e4a1c2ca40a6b24f6ef3f8a5"
+# Same options and same order as "Play Episode2.bat".
+command:
+  - [-iwad, freedoom2]
+  - [-config, gzdoom-ashes.ini]
+  - [-file, AshesSAMenu.pk3, lightmodepatch.pk3, AshesAfterglow1_16.pk3]

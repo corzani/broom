@@ -1,0 +1,8 @@
+id: 95476e7ba557
+name: Freedoom Phase 1
+author: The Freedoom Project
+description: |
+  Free and complete game compatible with Doom: four episodes with original graphics,
+  sounds and music, released under the BSD licence. No file from id Software is needed.
+command:
+  - [-iwad, freedoom1]

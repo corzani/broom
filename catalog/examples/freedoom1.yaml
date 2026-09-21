@@ -1,0 +1,25 @@
+# Same id as the entry built into the binary: this one replaces it, so that the list keeps a
+# single Freedoom Phase 1, taken from the torrent instead of from shared/.
+id: 95476e7ba557
+name: Freedoom Phase 1
+author: The Freedoom Project
+description: |
+  Free and complete game compatible with Doom: four episodes with original graphics,
+  sounds and music, BSD licence.
+
+  The torrent holds both Freedooms, but this game downloads only the first one.
+files:
+  # The ws parameter is a webseed: an ordinary HTTP server hosting the files. With that, the
+  # pieces are taken from the server with Range requests, with nobody needed to seed.
+  # The webseed is not enough on its own, though: a magnet carries only the hash, and the list of
+  # files with the piece sizes is normally asked of a peer (BEP 9). With no peer the download sits
+  # at "looking for the metadata", because there is no way to know which bytes to ask the server for.
+  # The xs parameter says where to fetch the .torrent over HTTP: the metadata comes from there,
+  # and at that point the webseed can serve the data. These point at 127.0.0.1 because this is a
+  # local trial: when publishing, the real address goes here.
+  - url: "magnet:?xt=urn:btih:2f745c1f27b6bd033f5f312e372e65e318305e18&dn=Freedoom&tr=udp%3A%2F%2Ftracker.openbittorrent.com%3A6969%2Fannounce&ws=http%3A%2F%2F127.0.0.1%3A34321%2F&xs=http%3A%2F%2F127.0.0.1%3A34321%2Ffreedoom.torrent"
+    load:
+      - path: Freedoom/freedoom1.wad
+        sha256: "7323bcc168c5a45ff10749b339960e98314740a734c30d4b9f3337001f9e703d"
+command:
+  - [-iwad, freedoom1.wad]
