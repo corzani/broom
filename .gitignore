@@ -1,2 +1,5 @@
-broom
-dist/
+# Anchored to the root with a leading slash, on purpose. Without it "broom" matches anything with
+# that name at any depth — including the directory cmd/broom/, whose source then disappears from
+# the repository without a word.
+/broom
+/dist/
