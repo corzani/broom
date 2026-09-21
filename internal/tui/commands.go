@@ -181,8 +181,10 @@ func startVerify(ch chan tea.Msg, g catalog.Game, l store.Layout) tea.Cmd {
 }
 
 func startPlay(ch chan tea.Msg, g catalog.Game, l store.Layout, e engine.Engine) tea.Cmd {
-	return start(ch, actPlay, g.ID, func(fetch.Options) error {
-		return e.Run(g, l)
+	return start(ch, actPlay, g.ID, func(o fetch.Options) error {
+		// The options carry the log the TUI already shows: whatever Run has to say about the
+		// sandbox arrives on the same line as everything else.
+		return e.Run(g, l, o.Log)
 	})
 }
 

@@ -65,9 +65,12 @@ func (e Engine) Argv(g catalog.Game, l store.Layout) []string {
 // Run starts the game and waits for it to finish. The engine's output goes into the game's log:
 // the terminal stays with the TUI. Before starting it checks the paths and prepares the save and
 // screenshot directories.
-func (e Engine) Run(g catalog.Game, l store.Layout) error {
+func (e Engine) Run(g catalog.Game, l store.Layout, log func(string)) error {
 	args := Args(g, l)
 	if err := CheckPaths(args, g, l); err != nil {
+		return err
+	}
+	if err := e.Ensure(l.Root, log); err != nil {
 		return err
 	}
 	for _, d := range []string{l.Saves(g.ID), l.Screenshots(g.ID)} {
@@ -222,4 +225,135 @@ func quoteArg(s string) string {
 		return s
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// ErrSandboxed says the engine runs in a sandbox that cannot reach broom's directory. It carries
+// the command that puts it right, because the answer is useless without it.
+type ErrSandboxed struct {
+	Dir string // the directory the engine cannot see
+}
+
+func (e ErrSandboxed) Error() string {
+	return fmt.Sprintf("UZDoom runs in Flatpak and cannot see %s, where the games and the IWADs are. Allow it with:\n  %s", e.Dir, FlatpakShare(e.Dir))
+}
+
+// FlatpakShare is the command that gives the sandbox access to dir, as one would type it.
+func FlatpakShare(dir string) string { return strings.Join(allowArgs(dir), " ") }
+
+// allowArgs is that same command, ready to be run. The two are one function so that the message
+// telling the user what to type can never drift from what broom itself runs.
+func allowArgs(dir string) []string {
+	return []string{"flatpak", "override", "--user", "--filesystem=" + dir, FlatpakID}
+}
+
+// Ensure makes sure the engine can reach dir, asking Flatpak for the permission when it cannot.
+//
+// broom grants it instead of printing the command and leaving the user to it, because the failure
+// it prevents does not look like itself: the engine starts, finds no IWAD, and the blame lands on
+// a download that had in fact already happened. The permission asked for is broom's own directory
+// and nothing wider, it is a user override that needs no root, and `flatpak override --user
+// --reset org.zdoom.UZDoom` takes it back.
+//
+// It is never done quietly. log is told before and after, so that a change to the user's Flatpak
+// configuration is something they read rather than something they discover.
+func (e Engine) Ensure(dir string, log func(string)) error {
+	if e.Reaches(dir) {
+		return nil
+	}
+	say(log, "UZDoom cannot see "+dir+": asking Flatpak for permission")
+
+	argv := allowArgs(dir)
+	if err := exec.Command(argv[0], argv[1:]...).Run(); err != nil {
+		return ErrSandboxed{Dir: dir}
+	}
+	// Asked again rather than assumed: the command can succeed and still not cover the directory,
+	// and finding that out now is better than finding it out as a missing IWAD.
+	if !e.Reaches(dir) {
+		return ErrSandboxed{Dir: dir}
+	}
+	say(log, "Flatpak now lets UZDoom into "+dir)
+	return nil
+}
+
+func say(log func(string), s string) {
+	if log != nil {
+		log(s)
+	}
+}
+
+// Reaches says whether the engine can read and write dir. Outside a sandbox the answer is always
+// yes: only Flatpak decides what a program may see, and it decides it for broom's data directory
+// as much as for anything else — the IWADs in shared/ and the games' files both live there, so
+// without permission the engine starts and finds nothing, which looks exactly like a download that
+// never happened.
+func (e Engine) Reaches(dir string) bool {
+	if !e.Flatpak {
+		return true
+	}
+	out, err := exec.Command("flatpak", "info", "--show-permissions", FlatpakID).Output()
+	if err != nil {
+		// Unable to tell: better to let the game start and fail on its own than to refuse to run
+		// it over a question that could not be asked.
+		return true
+	}
+	return sandboxReaches(string(out), dir, os.Getenv("HOME"))
+}
+
+// sandboxReaches reads the permissions as flatpak prints them and says whether dir is among what
+// the sandbox may write.
+//
+// The reading has four traps. An entry ending in ":ro" is read-only and does not count, because
+// broom keeps the saves, the screenshots and the configuration under the same directory. "home"
+// and "host" are names rather than paths and cover everything below them. A path may be written
+// with a leading "~", which flatpak expands against the user's home and not against the working
+// directory. And an entry beginning with "!" is a denial, which `flatpak override --nofilesystem`
+// writes and which **overrules** any wider permission: with "home" granted and "!~/.local/share/
+// broom" denied, reading only the first would give exactly the wrong answer.
+func sandboxReaches(permissions, dir, home string) bool {
+	allowed := false
+	for line := range strings.SplitSeq(permissions, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "filesystems=") {
+			continue
+		}
+		for entry := range strings.SplitSeq(strings.TrimPrefix(line, "filesystems="), ";") {
+			if entry == "" {
+				continue
+			}
+			denied := strings.HasPrefix(entry, "!")
+			entry = strings.TrimPrefix(entry, "!")
+
+			// The suffix says how, not where: read-only access is not enough. A denial has no
+			// suffix to weigh, it simply takes the directory away.
+			path, mode, _ := strings.Cut(entry, ":")
+			if mode == "ro" && !denied {
+				continue
+			}
+			switch path {
+			case "host", "host-os":
+				path = "/"
+			case "home":
+				path = home
+			case "":
+				continue
+			}
+			if strings.HasPrefix(path, "~/") {
+				path = filepath.Join(home, path[2:])
+			}
+			if !covers(path, dir) {
+				continue
+			}
+			if denied {
+				return false
+			}
+			allowed = true
+		}
+	}
+	return allowed
+}
+
+// covers says whether the permission on path reaches dir.
+func covers(path, dir string) bool {
+	path = strings.TrimSuffix(path, "/")
+	return dir == path || path == "" || strings.HasPrefix(dir, path+"/")
 }

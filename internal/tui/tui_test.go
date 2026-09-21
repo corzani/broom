@@ -1081,6 +1081,9 @@ func TestViewFitsTheTerminal(t *testing.T) {
 	// With a job under way too: the bar and the file name it carries are the widest line broom
 	// draws, and sizing the bar without counting them is how it used to run past the edge.
 	m.busy = &job{action: actInstall, line: "copying something.wad", file: "something.wad", done: 5_000_000, total: 44_000_000}
+	// And with an error that is two lines by itself. The footer has to be measured by what it
+	// draws and not by how many entries it holds, or the screen goes up by a row.
+	m.err = errors.New("first line of the trouble\n  and the command that puts it right")
 
 	// The empty library and the full-screen views used to stop halfway down the screen, leaving
 	// the footer floating in the middle of it.

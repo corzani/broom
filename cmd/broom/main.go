@@ -435,9 +435,11 @@ func cmdline(args []string, stdout, stderr io.Writer) int {
 	}
 
 	fmt.Fprintln(stdout, engine.Quote(eng.Argv(g, l)))
-	if eng.Flatpak {
-		fmt.Fprintf(stderr, "note: UZDoom runs in Flatpak and only sees %s after:\n  flatpak override --user --filesystem=%s %s\n",
-			l.Root, l.Root, engine.FlatpakID)
+	// Said only when it is true. The note used to be printed whenever the engine was a Flatpak,
+	// permission granted or not, which taught one to skip past it.
+	if !eng.Reaches(l.Root) {
+		fmt.Fprintf(stderr, "note: UZDoom runs in Flatpak and cannot see %s. Allow it with:\n  %s\n",
+			l.Root, engine.FlatpakShare(l.Root))
 	}
 	return exitOK
 }
@@ -498,6 +500,13 @@ func play(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	defer logFile.Close()
+
+	// Asked for before anything is started: without it the engine comes up, sees neither the IWAD
+	// nor the game's files, and reports the IWAD as missing.
+	if err := eng.Ensure(l.Root, func(s string) { fmt.Fprintln(stdout, s) }); err != nil {
+		fmt.Fprintln(stderr, "error:", err)
+		return exitError
+	}
 
 	// The engine's output goes into the log: the terminal stays free for the TUI.
 	argv := eng.Argv(g, l)

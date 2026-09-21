@@ -264,7 +264,7 @@ func (m *Model) resize() {
 	}
 	// The library fills the page on its own. The search has its line above the list, so its list
 	// is one row shorter: each is sized for the page it is on, not for the taller of the two.
-	height := max(m.height-(len(m.footerLines())+box), 3)
+	height := max(m.height-(m.footerHeight()+box), 3)
 	m.list.SetSize(m.width, height)
 	m.results.SetSize(m.width, max(height-searchRows, 3))
 	// The field has to hold the prompt, what is typed, a gap and the count, all inside the border
@@ -717,7 +717,7 @@ func (m Model) View() tea.View {
 
 	// The body is what stretches: whatever the footer takes, everything above it fills the rest,
 	// whether it is the list, the detail or a confirmation.
-	if foot := len(m.footerLines()); m.height > foot {
+	if foot := m.footerHeight(); m.height > foot {
 		body = lipgloss.NewStyle().Height(m.height - foot).Render(body)
 	}
 	screen := lipgloss.JoinVertical(lipgloss.Left, body, m.footer())
@@ -912,6 +912,11 @@ func (m Model) footerLines() []string {
 
 func (m Model) footer() string { return strings.Join(m.footerLines(), "\n") }
 
+// footerHeight is how many rows the footer takes on screen, which is not how many entries it has:
+// one of them can be several lines by itself. An error that carries the command to put it right is
+// the case in point, and counting the entries instead would push the screen up by a row.
+func (m Model) footerHeight() int { return lipgloss.Height(m.footer()) }
+
 // jobBar is the operation the user asked for: installation, check, game.
 func (m Model) jobBar() string {
 	if m.busy == nil {
@@ -1041,7 +1046,7 @@ func (m Model) confirmView() string {
 // where it was underneath: a question about "this game" is answered more easily with the line it
 // is about still on screen.
 func (m Model) overlay(base, box string) string {
-	h := m.height - len(m.footerLines())
+	h := m.height - m.footerHeight()
 	if box == "" || m.width <= 0 || h <= 0 {
 		return base
 	}

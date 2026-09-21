@@ -272,3 +272,89 @@ func entries(paths ...string) []catalog.LoadEntry {
 	}
 	return out
 }
+
+// The permissions are read from what flatpak prints, and the reading has more traps than it looks.
+func TestSandboxReaches(t *testing.T) {
+	const home = "/home/yak"
+	const dir = "/home/yak/.local/share/broom"
+
+	perms := func(fs string) string {
+		return "[Context]\n  shared=ipc;network;\n  filesystems=" + fs + "\n  sockets=wayland;\n"
+	}
+
+	for _, tc := range []struct {
+		what  string
+		given string
+		want  bool
+	}{
+		{"the exact directory", perms("/home/yak/.local/share/broom;"), true},
+		{"written with a tilde", perms("~/.local/share/broom;"), true},
+		{"a directory above it", perms("~/.local/share;"), true},
+		{"the whole home", perms("home;"), true},
+		{"the whole host", perms("host;"), true},
+		{"explicitly read-write", perms("~/.local/share/broom:rw;"), true},
+		{"allowed to be created", perms("~/.local/share/broom:create;"), true},
+
+		{"nothing at all", perms(""), false},
+		{"somebody else's directory", perms("~/.local/share/Steam;xdg-run/pipewire-0;"), false},
+		// Read-only is not enough: the saves, the screenshots and the configuration are written
+		// under the same directory the IWADs are read from.
+		{"read-only", perms("~/.local/share/broom:ro;"), false},
+		{"the home read-only", perms("home:ro;"), false},
+		// A name that merely starts the same is a different directory.
+		{"a longer name", perms("~/.local/share/broom-old;"), false},
+		{"no filesystems line at all", "[Context]\n  shared=network;\n", false},
+
+		// A denial beats a wider permission. "flatpak override --nofilesystem" writes one of these
+		// rather than removing the line it undoes, so reading only the positive entries answers
+		// the opposite of the truth.
+		{"denied outright", perms("!~/.local/share/broom;"), false},
+		{"granted the home but denied this", perms("home;!~/.local/share/broom;"), false},
+		{"denied before being granted", perms("!/home/yak/.local/share/broom;home;"), false},
+		{"a denial elsewhere changes nothing", perms("home;!~/.local/share/Steam;"), true},
+	} {
+		if got := sandboxReaches(tc.given, dir, home); got != tc.want {
+			t.Errorf("%s: %v, want %v", tc.what, got, tc.want)
+		}
+	}
+}
+
+// Outside a sandbox there is nothing to ask: the answer is yes without running anything.
+func TestReachesOutsideFlatpak(t *testing.T) {
+	if !(Engine{Command: []string{"/usr/bin/uzdoom"}}).Reaches("/anywhere") {
+		t.Error("a plain binary sees the filesystem like any other program")
+	}
+}
+
+// The command broom runs and the one it tells the user to type are the same command. They used to
+// be two strings in two places, which is how a message ends up describing something else.
+func TestAllowCommandMatchesTheMessage(t *testing.T) {
+	const dir = "/home/user/.local/share/broom"
+
+	argv := allowArgs(dir)
+	if got, want := strings.Join(argv, " "), FlatpakShare(dir); got != want {
+		t.Errorf("run %q, told to type %q", got, want)
+	}
+	if got := (ErrSandboxed{Dir: dir}).Error(); !strings.Contains(got, FlatpakShare(dir)) {
+		t.Errorf("the error does not carry the remedy: %q", got)
+	}
+	// It asks for that directory and nothing wider.
+	if !slices.Contains(argv, "--filesystem="+dir) {
+		t.Errorf("argv = %v", argv)
+	}
+	if !slices.Contains(argv, "--user") {
+		t.Errorf("it has to be a user override, needing no root: %v", argv)
+	}
+}
+
+// Where there is no sandbox there is nothing to ask for, and nothing must be run.
+func TestEnsureDoesNothingOutsideFlatpak(t *testing.T) {
+	var said []string
+	e := Engine{Command: []string{"/usr/bin/uzdoom"}}
+	if err := e.Ensure("/anywhere", func(s string) { said = append(said, s) }); err != nil {
+		t.Fatal(err)
+	}
+	if len(said) != 0 {
+		t.Errorf("it said %q about a permission it never needed", said)
+	}
+}
