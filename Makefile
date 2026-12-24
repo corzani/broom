@@ -17,8 +17,8 @@ GOFILES := ./cmd ./internal
 GO      := CGO_ENABLED=0 go
 LDFLAGS := -s -w
 
-# The platforms the binary is built for. They all work from one machine because there is not a line
-# of C in the project — which is the reason the graphical front end was dropped.
+# The platforms broom is built for. They all work from one machine because there is not a line of C
+# in cmd/broom; broom-gui has some, so it is left out of the release.
 PLATFORMS := linux/amd64 linux/arm64 windows/amd64 darwin/amd64 darwin/arm64
 
 BUNDLE := catalog.yaml
