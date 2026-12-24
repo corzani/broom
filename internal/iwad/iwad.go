@@ -46,13 +46,7 @@ type Source struct {
 	SHA256        string // sha256 of the extracted file
 }
 
-// Sources are the IWADs broom can get by itself. They are checked twice: the archive, whose hash
-// is computed during the transfer and compared as soon as it ends, and the extracted wad before it
-// goes into shared/, because that is the one actually used.
-//
-// With a single sha256 over the whole file nothing can be noticed halfway through: that would take
-// per-piece hashes, the way BitTorrent does. What it buys is not reading the file a second time
-// and not handing wrong bytes to the decompressor.
+// Sources are the IWADs broom can get by itself.
 var Sources = map[string]Source{
 	"freedoom1": {
 		URL: freedoomURL, ArchiveSHA256: freedoomArchive, Name: "freedoom1.wad",

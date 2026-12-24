@@ -1,0 +1,119 @@
+id: a5817a10bfea
+name: The Adventures of Square
+author: BigBrik Games
+description: |
+  Standalone game on the GZDoom engine: episodes 1 and 2, version 2.1 (2019).
+  No Doom IWAD is needed: square1.pk3 is the IWAD itself.
+files:
+  # Official download, 42 MiB. The address stays on plain http because the site answers nothing at
+  # all on https. What makes that acceptable is the sha256 below: a download that arrives altered
+  # does not match it and is refused rather than installed. square1.pk3 carries its own hash too,
+  # so the file that ends up in files/ is checked again on the way out of the archive. The archive
+  # also holds CHANGELOG.txt, which the game does not need.
+  - url: http://adventuresofsquare.com/downloads/square-ep2-pk3-2.1.zip
+    sha256: "6cd3167f7d9eeb1ca288997d5a9d7d3a489563e4576ba36a9fc35501c91a0ea5"
+    size: 44161687
+    load:
+      - path: square1.pk3
+        sha256: "d076ed44f8d4ec11b2d68f95bd851192e8c7b4a103417e2558825d51447b6901"
+command:
+  - [-iwad, square1.pk3]
+---
+id: e9feb1324fbf
+name: "Ashes 2063: Enriched Edition"
+description: |
+  First episode of Ashes, with the Dead Man Walking expansion. Version 2.23,
+  from the Ashes Standalone 1.51 package.
+files:
+  # The whole Ashes Standalone 1.51 package, 666 MiB. All three Ashes games come out of this one
+  # archive and carry the same sha256, so broom fetches it once and the other two find it already
+  # in the download cache. The package also ships Freedoom 0.12.1, which broom ignores: the IWAD
+  # comes from shared/.
+  #
+  # The URL ends in a moddb identifier rather than in the file, so name: says what it is. Every
+  # extracted file carries its own sha256 as well, so what lands in files/ is checked one by one
+  # and not only as a part of the archive.
+  - url: https://www.moddb.com/downloads/mirror/226759/130/55de78eaa96945d6bd185b802e919340
+    name: AshesStandalone_V1_51.zip
+    sha256: "328cfd64e5d7ea96d78bef94fb9c4017174e751526c4581c1632918227f7cb35"
+    size: 697984852
+    load:
+      - path: AshesStandalone_V1_51/Resources/gzdoom-ashes.ini
+        sha256: "cfdf58dc3617abda2aca26ab340ea35ef811dfc76f366095e534d395490a9c28"
+      - path: AshesStandalone_V1_51/Resources/AshesSAMenu.pk3
+        sha256: "04f22efd9c6d2ab44f0629684d337214988ca6a09b79404dd70aa62c832d0e14"
+      - path: AshesStandalone_V1_51/Resources/lightmodepatch.pk3
+        sha256: "375139a58596b70d286337698a1209aad482b9a5f998a9fdb7f75d5b2c5e4bb3"
+      - path: AshesStandalone_V1_51/Resources/Ashes2063Enriched2_23.pk3
+        sha256: "fbb218dc0efadd76080247ff3466bbf5b6b32e8bed694585ad43b5c71408dfb4"
+      - path: AshesStandalone_V1_51/Resources/Ashes2063EnrichedFDPatch.pk3
+        sha256: "07f4a2784531386845d9d7e529e197b4917beca24928a6ad7da60bdcea4d90db"
+# Same options and same order as "Play Episode1 & DMW.bat".
+command:
+  - [-iwad, freedoom2]
+  - [-config, gzdoom-ashes.ini]
+  - [-file, AshesSAMenu.pk3, lightmodepatch.pk3, Ashes2063Enriched2_23.pk3, Ashes2063EnrichedFDPatch.pk3]
+---
+id: 863d3db8fb74
+name: "Ashes: Afterglow"
+description: |
+  Second episode of Ashes. Version 1.16, from the Ashes Standalone 1.51 package.
+files:
+  # The whole Ashes Standalone 1.51 package, 666 MiB. All three Ashes games come out of this one
+  # archive and carry the same sha256, so broom fetches it once and the other two find it already
+  # in the download cache. The package also ships Freedoom 0.12.1, which broom ignores: the IWAD
+  # comes from shared/.
+  #
+  # The URL ends in a moddb identifier rather than in the file, so name: says what it is. Every
+  # extracted file carries its own sha256 as well, so what lands in files/ is checked one by one
+  # and not only as a part of the archive.
+  - url: https://www.moddb.com/downloads/mirror/226759/130/55de78eaa96945d6bd185b802e919340
+    name: AshesStandalone_V1_51.zip
+    sha256: "328cfd64e5d7ea96d78bef94fb9c4017174e751526c4581c1632918227f7cb35"
+    size: 697984852
+    load:
+      - path: AshesStandalone_V1_51/Resources/gzdoom-ashes.ini
+        sha256: "cfdf58dc3617abda2aca26ab340ea35ef811dfc76f366095e534d395490a9c28"
+      - path: AshesStandalone_V1_51/Resources/AshesSAMenu.pk3
+        sha256: "04f22efd9c6d2ab44f0629684d337214988ca6a09b79404dd70aa62c832d0e14"
+      - path: AshesStandalone_V1_51/Resources/lightmodepatch.pk3
+        sha256: "375139a58596b70d286337698a1209aad482b9a5f998a9fdb7f75d5b2c5e4bb3"
+      - path: AshesStandalone_V1_51/Resources/AshesAfterglow1_16.pk3
+        sha256: "4fdc69e7a55b9c002c8191e723a55050974c0216e4a1c2ca40a6b24f6ef3f8a5"
+# Same options and same order as "Play Episode2.bat".
+command:
+  - [-iwad, freedoom2]
+  - [-config, gzdoom-ashes.ini]
+  - [-file, AshesSAMenu.pk3, lightmodepatch.pk3, AshesAfterglow1_16.pk3]
+---
+id: c468083625e8
+name: "Ashes: Hard Reset"
+description: |
+  Ashes: Hard Reset, version 1.05, from the Ashes Standalone 1.51 package.
+files:
+  # The whole Ashes Standalone 1.51 package, 666 MiB. All three Ashes games come out of this one
+  # archive and carry the same sha256, so broom fetches it once and the other two find it already
+  # in the download cache. The package also ships Freedoom 0.12.1, which broom ignores: the IWAD
+  # comes from shared/.
+  #
+  # The URL ends in a moddb identifier rather than in the file, so name: says what it is. Every
+  # extracted file carries its own sha256 as well, so what lands in files/ is checked one by one
+  # and not only as a part of the archive.
+  - url: https://www.moddb.com/downloads/mirror/226759/130/55de78eaa96945d6bd185b802e919340
+    name: AshesStandalone_V1_51.zip
+    sha256: "328cfd64e5d7ea96d78bef94fb9c4017174e751526c4581c1632918227f7cb35"
+    size: 697984852
+    load:
+      - path: AshesStandalone_V1_51/Resources/gzdoom-ashes.ini
+        sha256: "cfdf58dc3617abda2aca26ab340ea35ef811dfc76f366095e534d395490a9c28"
+      - path: AshesStandalone_V1_51/Resources/AshesSAMenu.pk3
+        sha256: "04f22efd9c6d2ab44f0629684d337214988ca6a09b79404dd70aa62c832d0e14"
+      - path: AshesStandalone_V1_51/Resources/lightmodepatch.pk3
+        sha256: "375139a58596b70d286337698a1209aad482b9a5f998a9fdb7f75d5b2c5e4bb3"
+      - path: AshesStandalone_V1_51/Resources/AshesHardReset_105.pk3
+        sha256: "cdfe9f32d85c338bed60d7b414adc6b3c8dbbdab79f6f974191c710cb956e122"
+# Same options and same order as "Play Hard Reset.bat".
+command:
+  - [-iwad, freedoom2]
+  - [-config, gzdoom-ashes.ini]
+  - [-file, AshesSAMenu.pk3, lightmodepatch.pk3, AshesHardReset_105.pk3]

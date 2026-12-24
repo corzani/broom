@@ -52,6 +52,7 @@ commands:
   play [--catalog DIR] [--engine PATH] ID      launches the game
   desktop [--catalog DIR] [--remove] ID        creates (or removes) the applications menu entry
   cover [--catalog DIR] [--width N] ID         draws the game's title screen in the terminal
+  catalog [--url U] [--update]                 state of the downloaded catalogue, or fetches it
   iwad [--dir PATH] [--import] [--download]    state of the IWADs in shared/
 
 exit codes:
@@ -91,6 +92,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return desktopCmd(args[1:], stdout, stderr)
 	case "cover":
 		return coverCmd(args[1:], stdout, stderr)
+	case "catalog":
+		return catalogCmd(args[1:], stdout, stderr)
 	case "iwad":
 		return iwadCmd(args[1:], stdout, stderr)
 	case "help", "-h", "--help":
@@ -103,6 +106,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 // catalogFlag registers --catalog on fs.
+// fail prints an error and gives back the code to exit with, so a command reads as its steps
+// rather than as the same four lines twenty times over.
+func fail(w io.Writer, err error) int {
+	fmt.Fprintln(w, "error:", err)
+	return exitError
+}
+
 func catalogFlag(fs *flag.FlagSet) *string {
 	return fs.String("catalog", "", "catalogue directory (default: $XDG_CONFIG_HOME/broom/catalog)")
 }
@@ -138,7 +148,8 @@ func setup(dirFlag string, stderr io.Writer) (games []catalog.Game, problems []c
 		fmt.Fprintln(stderr, "error:", err)
 		return nil, nil, l, "", exitError
 	}
-	games, problems, err = catalog.LoadAll(dir)
+	cached, _ := store.CachedCatalog()
+	games, problems, err = catalog.LoadAll(dir, cached)
 	if err != nil {
 		fmt.Fprintln(stderr, "error:", err)
 		return nil, nil, l, "", exitError
@@ -189,13 +200,11 @@ func validate(args []string, stdout, stderr io.Writer) int {
 
 	dir, err := catalogDir(*dirFlag)
 	if err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 	games, problems, err := catalog.Load(dir)
 	if err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 	for _, g := range games {
 		fmt.Fprintf(stdout, "ok      %s (%s)\n", g.Source, g.ID)
@@ -319,8 +328,7 @@ func list(args []string, stdout, stderr io.Writer) int {
 	enc := json.NewEncoder(stdout)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(out); err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 	return exitOK
 }
@@ -340,17 +348,14 @@ func tuiCmd(args []string, stdout, stderr io.Writer) int {
 
 	dir, err := catalogDir(*dirFlag)
 	if err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 	data, err := store.DataDir()
 	if err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 	if err := tui.Run(dir, store.Layout{Root: data}, *enginePath); err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 	return exitOK
 }
@@ -390,8 +395,7 @@ func installCmd(args []string, stdout, stderr io.Writer) int {
 		Keep: fetch.KeepShared(games, l),
 	})
 	if err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 	fmt.Fprintf(stdout, "%s installed in %s\n", g.ID, l.Game(g.ID))
 
@@ -430,8 +434,7 @@ func cmdline(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	if err := engine.CheckPaths(engine.Args(g, l), g, l); err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 
 	fmt.Fprintln(stdout, engine.Quote(eng.Argv(g, l)))
@@ -440,6 +443,24 @@ func cmdline(args []string, stdout, stderr io.Writer) int {
 	if !eng.Reaches(l.Root) {
 		fmt.Fprintf(stderr, "note: UZDoom runs in Flatpak and cannot see %s. Allow it with:\n  %s\n",
 			l.Root, engine.FlatpakShare(l.Root))
+	}
+	return exitOK
+}
+
+// readyToPlay says whether the game can be started at all, and why not when it cannot.
+func readyToPlay(g catalog.Game, l store.Layout, stderr io.Writer) int {
+	switch l.InstallState(g) {
+	case store.NotInstalled:
+		fmt.Fprintf(stderr, "error: %s is not installed: broom install %s\n", g.ID, g.ID)
+		return exitNotReady
+	case store.Outdated:
+		fmt.Fprintf(stderr, "error: %s needs updating: broom install --force %s\n", g.ID, g.ID)
+		return exitNotReady
+	}
+	if !iwadReady(g, l) {
+		fmt.Fprintf(stderr, "error: the IWAD %s is missing from %s: try broom iwad --import\n",
+			g.IWADKey(), l.Shared())
+		return exitNoIWAD
 	}
 	return exitOK
 }
@@ -466,46 +487,32 @@ func play(args []string, stdout, stderr io.Writer) int {
 		return code
 	}
 
-	switch state := l.InstallState(g); state {
-	case store.NotInstalled:
-		fmt.Fprintf(stderr, "error: %s is not installed: broom install %s\n", g.ID, g.ID)
-		return exitNotReady
-	case store.Outdated:
-		fmt.Fprintf(stderr, "error: %s needs updating: broom install --force %s\n", g.ID, g.ID)
-		return exitNotReady
-	}
-	if !iwadReady(g, l) {
-		fmt.Fprintf(stderr, "error: the IWAD %s is missing from %s: try broom iwad --import\n", g.IWADKey(), l.Shared())
-		return exitNoIWAD
+	if code := readyToPlay(g, l, stderr); code != exitOK {
+		return code
 	}
 
 	eng, err := engine.Detect(*enginePath)
 	if err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 	if err := engine.CheckPaths(engine.Args(g, l), g, l); err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 	for _, d := range []string{l.Saves(g.ID), l.Screenshots(g.ID)} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
-			fmt.Fprintln(stderr, "error:", err)
-			return exitError
+			return fail(stderr, err)
 		}
 	}
 	logFile, err := os.Create(l.Log(g.ID))
 	if err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 	defer logFile.Close()
 
 	// Asked for before anything is started: without it the engine comes up, sees neither the IWAD
 	// nor the game's files, and reports the IWAD as missing.
 	if err := eng.Ensure(l.Root, func(s string) { fmt.Fprintln(stdout, s) }); err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 
 	// The engine's output goes into the log: the terminal stays free for the TUI.
@@ -520,8 +527,7 @@ func play(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "the engine exited with code %d; log in %s\n", exitErr.ExitCode(), l.Log(g.ID))
 			return exitEngineErr
 		}
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 	return exitOK
 }
@@ -557,8 +563,7 @@ func desktopCmd(args []string, stdout, stderr io.Writer) int {
 
 	if *remove {
 		if err := desktop.Remove(g.ID, opts); err != nil {
-			fmt.Fprintln(stderr, "error:", err)
-			return exitError
+			return fail(stderr, err)
 		}
 		desktop.Refresh(opts)
 		fmt.Fprintf(stdout, "menu entry of %s removed\n", g.ID)
@@ -574,8 +579,7 @@ func desktopCmd(args []string, stdout, stderr io.Writer) int {
 
 	path, err := desktop.Write(g, opts)
 	if err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 	desktop.Refresh(opts)
 	fmt.Fprintf(stdout, "menu entry created: %s\n", path)
@@ -622,8 +626,7 @@ func coverCmd(args []string, stdout, stderr io.Writer) int {
 
 	img, from, err := art.First(l.CoverCandidates(g))
 	if err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
+		return fail(stderr, err)
 	}
 	b := img.Bounds()
 	fmt.Fprintf(stderr, "%s — %dx%d from %s\n", g.Name, b.Dx(), b.Dy(), from)
@@ -722,6 +725,62 @@ func iwadCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	if missing > 0 {
 		return exitNoIWAD
+	}
+	return exitOK
+}
+
+// defaultCatalogURL is where the published catalogue is fetched from. It is one file holding every
+// entry, because one request beats one per game and because the address has to stay the same while
+// its contents change.
+const defaultCatalogURL = "https://raw.githubusercontent.com/corzani/broom/master/catalog.yaml"
+
+// catalogCmd shows what has been downloaded, or fetches it again.
+func catalogCmd(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("catalog", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	url := fs.String("url", defaultCatalogURL, "where to fetch the catalogue from")
+	update := fs.Bool("update", false, "fetch it again")
+	if code, done := parseFlags(fs, args); done {
+		return code
+	}
+
+	path, err := store.CachedCatalog()
+	if err != nil {
+		return fail(stderr, err)
+	}
+
+	if *update {
+		n, changed, err := fetch.Catalog(context.Background(), *url, path, fetch.Options{
+			Log: func(s string) { fmt.Fprintln(stdout, s) },
+		})
+		if err != nil {
+			return fail(stderr, err)
+		}
+		what := "unchanged"
+		if changed {
+			what = "updated"
+		}
+		fmt.Fprintf(stdout, "%s: %d game(s) in %s\n", what, n, path)
+		return exitOK
+	}
+
+	info, err := os.Stat(path)
+	if err != nil {
+		fmt.Fprintf(stdout, "no catalogue has been downloaded yet; fetch it with: broom catalog --update\n")
+		return exitOK
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	defer f.Close()
+	games, err := catalog.ParseAll(f, "(downloaded)")
+	if err != nil {
+		return fail(stderr, err)
+	}
+	fmt.Fprintf(stdout, "%d game(s), fetched %s, in %s\n", len(games), info.ModTime().Format("2006-01-02 15:04"), path)
+	for _, g := range games {
+		fmt.Fprintf(stdout, "  %-12s %s\n", g.ID, g.Name)
 	}
 	return exitOK
 }

@@ -18,6 +18,18 @@ import (
 // attempts is how many times a download is retried before giving up.
 const attempts = 3
 
+// userAgent is what broom calls itself when it asks for a file. Without it Go sends
+// "Go-http-client/1.1", and a fair number of hosts refuse that outright — ModDB, which is where
+// several of the catalogue's entries are downloaded from, answers it with 403 and nothing else.
+// Saying who is asking is also simply the polite thing for a program that fetches gigabytes.
+//
+// It does not pretend to be a browser. Tried against ModDB with more than a minute between
+// requests, so as not to confuse a refusal with a rate limit: Go's default was refused twice,
+// once before and once after, a browser's own string was refused as well — a bare browser name
+// with none of the headers a browser sends looks like something pretending — and this one was
+// let through.
+const userAgent = "broom"
+
 // backoff is the pause after attempt n (0, 1, 2, ...): it grows, so as not to hammer a server that
 // is struggling.
 func backoff(n int) time.Duration { return time.Duration(1<<n) * time.Second }
@@ -31,13 +43,11 @@ type identity struct {
 	LastModified string `json:"last_modified"`
 }
 
-// Download fetches url into dst going through dst+".part", resuming if that file is already there.
-// When sha is not empty the content is checked before renaming. The partial file stays where it is
-// when the download fails or is cancelled: that is where the next attempt picks up.
+// Download fetches url into dst going through dst+".part", resuming if that file is already
+// there.
 //
-// name is what the file is called for whoever is watching. It is not the name on the disk: in the
-// cache a file is called after its own sha256, and sixty-four hexadecimal characters in a progress
-// line say nothing and leave no room for the bar.
+// The partial file stays where it is when a download fails or is cancelled: that is where the
+// next attempt picks up.
 func Download(ctx context.Context, url, dst, sha, name string, opts Options) error {
 	if name == "" {
 		name = filepath.Base(dst)
@@ -65,38 +75,52 @@ func Download(ctx context.Context, url, dst, sha, name string, opts Options) err
 			case <-time.After(backoff(n - 1)):
 			}
 		}
-		resp, err := tryDownload(ctx, url, part, sha, name, opts)
+		err := tryDownload(ctx, url, part, sha, name, opts)
 		if err == nil {
-			saveIdentity(part, resp)
-			return os.Rename(part, dst)
+			if err := os.Rename(part, dst); err != nil {
+				return err
+			}
+			// The note was about the partial file, and there is no partial file any more. Left
+			// behind it is eighty bytes of litter per download, for ever.
+			os.Remove(metaFile(part))
+			return nil
 		}
 		last = err
 		// Wrong content does not get better by retrying, and a cancelled ctx is the user's choice.
-		if errors.Is(err, grab.ErrBadChecksum) || ctx.Err() != nil {
-			return err
+		if errors.Is(last, grab.ErrBadChecksum) || ctx.Err() != nil {
+			return last
 		}
 	}
 	return fmt.Errorf("%s: %w", url, last)
 }
 
 // tryDownload makes one attempt, following the progress.
-func tryDownload(ctx context.Context, url, part, sha, name string, opts Options) (*grab.Response, error) {
+func tryDownload(ctx context.Context, url, part, sha, name string, opts Options) error {
 	req, err := grab.NewRequest(part, url)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	req = req.WithContext(ctx)
+	req.HTTPRequest.Header.Set("User-Agent", userAgent)
 	req.Label = name
 	if sha != "" {
 		sum, err := hex.DecodeString(sha)
 		if err != nil {
-			return nil, fmt.Errorf("sha256 %q: %w", sha, err)
+			return fmt.Errorf("sha256 %q: %w", sha, err)
 		}
 		// deleteOnError: a partial file that does not add up must not be reused for the next resume.
 		req.SetChecksum(sha256.New(), sum, true)
 	}
 
 	resp := grab.NewClient().Do(req)
+
+	// Written now, with the headers in hand and the partial file on the disk, not when the download
+	// finishes: the note tells a later attempt whether the file on the server is still the one we
+	// hold a piece of, and the only way to hold a piece is to have been interrupted. Saved at the
+	// end it described something already complete and was never there when it was needed.
+	// download finishes.
+	saveIdentity(part, resp)
+
 	tick := time.NewTicker(200 * time.Millisecond)
 	defer tick.Stop()
 	for done := false; !done; {
@@ -108,12 +132,12 @@ func tryDownload(ctx context.Context, url, part, sha, name string, opts Options)
 		opts.progress(name, resp.BytesComplete(), resp.Size())
 	}
 	if err := resp.Err(); err != nil {
-		return nil, err
+		return err
 	}
 	if resp.DidResume {
 		opts.log("resumed from %s", humanSize(resp.Size()-resp.BytesComplete()))
 	}
-	return resp, nil
+	return nil
 }
 
 // changed says whether the file on the server is no longer the one we hold a piece of. When in
@@ -127,6 +151,7 @@ func changed(ctx context.Context, url, part, name string, opts Options) bool {
 	if err != nil {
 		return false
 	}
+	req.Header.Set("User-Agent", userAgent)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		opts.log("cannot check whether %s changed: %v", name, err)

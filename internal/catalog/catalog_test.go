@@ -54,6 +54,11 @@ func TestValidate(t *testing.T) {
 		{"zip with no load", func(g *Game) { g.Files[0].Load = nil }, "files[0]: load: required"},
 		{"load on a file that is not an archive", func(g *Game) { g.Files[1].Load = entries("fix.deh") }, "files[1]: load: not allowed"},
 		{"7z not supported", func(g *Game) { g.Files[0].URL = "https://example.org/mod.7z" }, "not supported"},
+		// The size is optional, because the catalogue predates it. A negative one is a mistake and
+		// not an omission: it would be shown as a download that costs nothing.
+		{"no size at all", func(g *Game) { g.Files[0].Size = 0 }, ""},
+		{"a real size", func(g *Game) { g.Files[0].Size = 44161687 }, ""},
+		{"a negative size", func(g *Game) { g.Files[0].Size = -1 }, "size: a number of bytes"},
 		{"url with no extension", func(g *Game) { g.Files[1].URL = "https://example.org/download?id=3" }, "not supported"},
 		// A URL that ends in an identifier instead of the file — a mirror, a redirect — is what
 		// name: is there for: it says what was downloaded when the address does not.
@@ -569,4 +574,123 @@ func entries(paths ...string) []LoadEntry {
 		out = append(out, LoadEntry{Path: p})
 	}
 	return out
+}
+
+// What an entry says it weighs, and what it says when it does not know. The number cannot be
+// worked out from anything else: the sha256 pins the bytes without saying how many there are.
+func TestDownload(t *testing.T) {
+	const sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	file := func(size int64) File {
+		return File{URL: "https://example.org/mod.wad", SHA256: sha, Size: size}
+	}
+
+	for _, tc := range []struct {
+		what     string
+		files    []File
+		want     int64
+		complete bool
+	}{
+		{"nothing to download", nil, 0, false},
+		{"one file", []File{file(100)}, 100, true},
+		{"two files", []File{file(100), file(23)}, 123, true},
+		// A partial answer is worth having, but it must not pass for a complete one: the caller
+		// shows it as "at least".
+		{"one of the two says nothing", []File{file(100), file(0)}, 100, false},
+		{"none of them says anything", []File{file(0), file(0)}, 0, false},
+	} {
+		g := Game{Files: tc.files}
+		n, complete := g.Download()
+		if n != tc.want || complete != tc.complete {
+			t.Errorf("%s: %d, %v; want %d, %v", tc.what, n, complete, tc.want, tc.complete)
+		}
+	}
+}
+
+// A standalone game ships its resources as .ipk3: the same pk3 with a letter in front saying it
+// needs no Doom under it. Blade of Agony is one, and an entry that named its file was refused
+// because the extension was not in the list.
+func TestKindOfStandalonePk3(t *testing.T) {
+	for _, name := range []string{"boa.ipk3", "BOA.IPK3", "game.ipk7"} {
+		if got := KindOf(name); got != KindResource {
+			t.Errorf("KindOf(%q) = %v, want a resource", name, got)
+		}
+	}
+}
+
+// A game may carry the picture that stands for it. Blade of Agony does: it has no title picture,
+// because its title screen is a playable map, and its release ships real box art instead.
+func TestCoverMustBeAPictureAmongTheGamesFiles(t *testing.T) {
+	g := validGame()
+	g.Files = []File{{
+		URL:    "https://example.com/game.zip",
+		SHA256: strings.Repeat("a", 64),
+		Load:   []LoadEntry{{Path: "game.wad"}, {Path: "boxart.jpg"}},
+	}}
+	g.Cover = "boxart.jpg"
+	if err := g.Validate(); err != nil {
+		t.Fatalf("a picture the game installs must be allowed as its cover: %v", err)
+	}
+
+	g.Cover = "elsewhere.jpg"
+	if err := g.Validate(); err == nil || !strings.Contains(err.Error(), "not among") {
+		t.Errorf("a cover the game does not install must be refused: %v", err)
+	}
+
+	g.Cover = "game.wad"
+	if err := g.Validate(); err == nil || !strings.Contains(err.Error(), ".png or .jpg") {
+		t.Errorf("a cover that is not a picture must be refused: %v", err)
+	}
+}
+
+// And a picture is never a command-line file: it must not be demanded of the command, nor accepted
+// by an option that takes files.
+func TestAPictureIsNotAFileForTheEngine(t *testing.T) {
+	if kindAllowed("-file", KindImage) {
+		t.Error("-file must not accept a picture")
+	}
+	g := validGame()
+	g.IWAD = ""
+	g.Launch = Launch{}
+	g.Files = []File{{
+		URL:    "https://example.com/game.zip",
+		SHA256: strings.Repeat("a", 64),
+		Load:   []LoadEntry{{Path: "game.wad"}, {Path: "boxart.jpg"}},
+	}}
+	g.Command = Command{{"-iwad", "game.wad"}}
+	g.Cover = "boxart.jpg"
+	if err := g.Validate(); err != nil {
+		t.Errorf("the picture must not be reported as unused by command: %v", err)
+	}
+}
+
+// +exec runs a file of console commands the game ships — the settings its own launcher applies.
+// It takes the same kind of file as -config and, like it, one the game actually installs.
+func TestExecWantsAConfigFileOfTheGame(t *testing.T) {
+	base := func() Game {
+		g := validGame()
+		g.IWAD, g.Launch = "", Launch{}
+		g.Files = []File{{
+			URL: "https://example.com/game.zip", SHA256: strings.Repeat("a", 64),
+			Load: []LoadEntry{{Path: "game.wad"}, {Path: "detail.cfg"}},
+		}}
+		return g
+	}
+
+	g := base()
+	g.Command = Command{{"-iwad", "game.wad"}, {"+exec", "detail.cfg"}}
+	if err := g.Validate(); err != nil {
+		t.Errorf("a config file of the game must be allowed after +exec: %v", err)
+	}
+
+	g = base()
+	g.Command = Command{{"-iwad", "game.wad"}, {"+exec", "game.wad"}}
+	if err := g.Validate(); err == nil || !strings.Contains(err.Error(), "does not accept") {
+		t.Errorf("+exec must refuse what is not a config file: %v", err)
+	}
+
+	g = base()
+	g.Command = Command{{"-iwad", "game.wad"}, {"+exec", "elsewhere.cfg"}}
+	if err := g.Validate(); err == nil || !strings.Contains(err.Error(), "not among") {
+		t.Errorf("+exec must refuse a file the game does not install: %v", err)
+	}
 }

@@ -14,6 +14,7 @@ files:
   - url: https://www.moddb.com/downloads/mirror/226759/130/55de78eaa96945d6bd185b802e919340
     name: AshesStandalone_V1_51.zip
     sha256: "328cfd64e5d7ea96d78bef94fb9c4017174e751526c4581c1632918227f7cb35"
+    size: 697984852
     load:
       - path: AshesStandalone_V1_51/Resources/gzdoom-ashes.ini
         sha256: "cfdf58dc3617abda2aca26ab340ea35ef811dfc76f366095e534d395490a9c28"

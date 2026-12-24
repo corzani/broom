@@ -53,12 +53,7 @@ func Terminal() Options {
 	return o
 }
 
-// ANSI draws the image as coloured text. A character cell can only be two colours, foreground and
-// background, so the detail comes from the shape of the character between them: "▀" splits the
-// cell in two, a sextant into six.
-//
-// The picture is drawn at the shape it was meant to be seen at, not at the shape its pixels
-// suggest: see aspectHeight. A 320x200 title screen on 80 columns comes out 80x30, which is 4:3.
+// ANSI draws the image as coloured text.
 func ANSI(img image.Image, cols int, o Options) string {
 	if img == nil || cols <= 0 {
 		return ""
@@ -120,10 +115,8 @@ func cell(img image.Image, col, row int, grid image.Point, blocks Blocks) (fg, b
 // split sorts the six pixels of a sextant cell into the ones drawn in the foreground and the ones
 // left to the background, and averages each group into the colour it is drawn with.
 //
-// The cut is made along the channel that varies the most across the cell, at the middle of its
-// range. That is what tells apart the two things a cell usually straddles — an edge between a
-// light and a dark area, or between two hues — without having to cluster properly: with six
-// samples and a colour budget of two, anything cleverer buys nothing that shows on screen.
+// The cut is made along the channel that varies most across the cell, at the middle of its range:
+// that tells apart the two things a cell usually straddles without having to cluster properly.
 func split(px [6][3]uint8) (bits int, fg, bg [3]uint8) {
 	ch, lo, hi := widest(px)
 	mid := (int(lo) + int(hi)) / 2
@@ -177,15 +170,8 @@ func mean(sum [3]uint32, n int) [3]uint8 {
 	return [3]uint8{uint8(sum[0] / d), uint8(sum[1] / d), uint8(sum[2] / d)}
 }
 
-// sextant is the character that fills the given positions of a cell, numbered
-//
-//	1 2
-//	3 4
-//	5 6
-//
-// with position 1 in the lowest bit. The block at U+1FB00 counts up in that order but leaves out
-// the four shapes Unicode already had: the empty cell, the full block and the two half blocks
-// standing for a whole column, so those are taken from where they have always been.
+// sextant is the character that fills the given positions of a cell, numbered 1 2 3 4 5 6 with
+// position 1 in the lowest bit.
 func sextant(bits int) rune {
 	const (
 		left  = 0b010101 // positions 1, 3, 5
@@ -249,11 +235,6 @@ func Fit(img image.Image, cols, rows int) int {
 }
 
 // sample is the average of the pixels that fall in cell (x, y) of a grid w by h.
-//
-// Averaging, not nearest neighbour: on a title screen shrunk to a corner of the screen each cell
-// covers hundreds of pixels, and keeping one of them at random gives noise rather than a small
-// picture. Nearest is right when enlarging pixel art — and it still happens here, because when
-// the grid is finer than the picture each cell covers a single pixel.
 func sample(img image.Image, x, y, w, h int) [3]uint8 {
 	b := img.Bounds()
 	x0, x1 := b.Min.X+x*b.Dx()/w, b.Min.X+(x+1)*b.Dx()/w

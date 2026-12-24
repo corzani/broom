@@ -1,10 +1,4 @@
 // Package tui is broom's on-screen interface: list of games, detail, installation and launching.
-// Nothing slow ever runs inside Update: the operations live in goroutines and talk to the TUI
-// through a channel of messages.
-//
-// The screen has two tabs. "Library" shows only the installed games, the ones that can be started
-// straight away, and it is the one that opens first. "Search" queries a source (today the local
-// catalogue, tomorrow the network too) and is there to find new things to install.
 package tui
 
 import (
@@ -130,9 +124,13 @@ type job struct {
 // Model is the state of the TUI.
 type Model struct {
 	catalogDir string
-	layout     store.Layout
-	engine     engine.Engine
-	engineErr  error
+	// cached is the file the downloaded catalogue is kept in. Empty when the cache directory
+	// cannot be worked out at all, which LoadAll reads as "there is no downloaded catalogue" —
+	// the right answer, since without a cache directory there could not be one.
+	cached    string
+	layout    store.Layout
+	engine    engine.Engine
+	engineErr error
 
 	games    []catalog.Game
 	problems []catalog.Problem
@@ -208,8 +206,10 @@ func New(catalogDir string, l store.Layout, enginePath string) Model {
 	in.Placeholder = "name, author or genre"
 
 	eng, err := engine.Detect(enginePath)
+	cached, _ := store.CachedCatalog()
 	return Model{
 		catalogDir: catalogDir,
+		cached:     cached,
 		layout:     l,
 		engine:     eng,
 		engineErr:  err,
@@ -234,7 +234,7 @@ func Run(catalogDir string, l store.Layout, enginePath string) error {
 	return err
 }
 
-func (m Model) Init() tea.Cmd { return loadCatalog(m.catalogDir) }
+func (m Model) Init() tea.Cmd { return loadCatalog(m.catalogDir, m.cached) }
 
 // Update handles the message and then measures the screen again. The footer only draws the lines
 // it has something to say on, so it grows and shrinks as broom works: sizing the list once at
@@ -276,6 +276,39 @@ func (m *Model) resize() {
 	m.help.SetWidth(m.width)
 }
 
+func (m Model) onCatalog(msg catalogMsg) (tea.Model, tea.Cmd) {
+	m.err = msg.err
+	m.games, m.problems = msg.games, msg.problems
+	for _, key := range missingFree(m.games, m.layout) {
+		m.incoming[key] = true
+	}
+	cmds := m.refreshLists()
+	if c := m.nextIWAD(); c != nil {
+		cmds = append(cmds, c)
+	}
+	if n := len(m.problems); n > 0 {
+		problem := "problems"
+		if n == 1 {
+			problem = "problem"
+		}
+		m.status = fmt.Sprintf("%d %s in the catalogue: broom validate", n, problem)
+	}
+	return m, tea.Batch(cmds...)
+}
+
+func (m Model) onShortcut(msg shortcutMsg) (tea.Model, tea.Cmd) {
+	m.err = msg.err
+	switch {
+	case msg.err != nil:
+		m.status = "the shortcut could not be made"
+	case msg.created:
+		m.status = "shortcut created in " + msg.path
+	default:
+		m.status = "shortcut removed from the menu"
+	}
+	return m, nil
+}
+
 func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -283,24 +316,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case catalogMsg:
-		m.err = msg.err
-		m.games, m.problems = msg.games, msg.problems
-		for _, key := range missingFree(m.games, m.layout) {
-			m.incoming[key] = true
-		}
-		cmds := m.refreshLists()
-		if c := m.nextIWAD(); c != nil {
-			cmds = append(cmds, c)
-		}
-		cmd := tea.Batch(cmds...)
-		if n := len(m.problems); n > 0 {
-			problem := "problems"
-			if n == 1 {
-				problem = "problem"
-			}
-			m.status = fmt.Sprintf("%d %s in the catalogue: broom validate", n, problem)
-		}
-		return m, cmd
+		return m.onCatalog(msg)
 
 	case resultsMsg:
 		// An answer that does not concern the latest request is thrown away: with a slow source it
@@ -317,16 +333,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 
 	case shortcutMsg:
-		m.err = msg.err
-		switch {
-		case msg.err != nil:
-			m.status = "the shortcut could not be made"
-		case msg.created:
-			m.status = "shortcut created in " + msg.path
-		default:
-			m.status = "shortcut removed from the menu"
-		}
-		return m, nil
+		return m.onShortcut(msg)
 
 	case logMsg:
 		// Sorted by operation: the bootstrap talks in the status line, everything else in the
@@ -561,12 +568,7 @@ func (m Model) onKeySearch(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg)
 
-	// The search runs at every keystroke. It was behind enter, and the result was a field one
-	// typed into while nothing happened, which is not what a search box does anywhere else.
-	//
-	// What makes this safe with a source that is not instant is the guard already in the results
-	// handler: an answer whose query is no longer the one being awaited is thrown away. That was
-	// written for slow sources arriving out of order, and it is exactly what live typing needs.
+	// The search runs at every keystroke.
 	if q := m.input.Value(); q != m.query {
 		m.query, m.awaiting, m.err = q, true, nil
 		return m, tea.Batch(cmd, search(source.Local{Games: m.games}, q))
@@ -579,7 +581,7 @@ func (m Model) onKeyList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(msg, m.keys.Reload):
 		m.status = "catalogue reloaded"
-		return m, loadCatalog(m.catalogDir)
+		return m, loadCatalog(m.catalogDir, m.cached)
 
 	case key.Matches(msg, m.keys.Search):
 		return m.openSearch()
@@ -721,12 +723,7 @@ func (m Model) View() tea.View {
 		body = lipgloss.NewStyle().Height(m.height - foot).Render(body)
 	}
 	screen := lipgloss.JoinVertical(lipgloss.Left, body, m.footer())
-	// Nothing may stick out to the right. The help line is the one that does: bubbles adds the
-	// last shortcut even when it no longer fits, as long as there is no room for its ellipsis
-	// either, and a line one column too wide wraps and pushes the whole screen up.
-	// The height is clamped as well, for the terminal so short that even the floors above cannot
-	// be honoured: cutting the last rows keeps the list on screen, while letting it run over
-	// scrolls the tabs and the first games off the top instead.
+	// Nothing may stick out to the right.
 	if m.width > 0 && m.height > 0 {
 		screen = lipgloss.NewStyle().MaxWidth(m.width).MaxHeight(m.height).Render(screen)
 	}
@@ -767,17 +764,7 @@ func (m Model) listView() string {
 func (m Model) roomForBox() bool { return m.height >= 1+3+infoLines+2+1 }
 
 // infoBox is the panel under the list: what is worth knowing about the game the cursor is on,
-// before deciding to install it. It is deliberately small — two lines of text inside a border —
-// because every row it takes is a row of the list, and the list is the thing being read. The rest
-// of what broom knows about a game is one keystroke away in the detail view.
-//
-// There is no picture in it. The title screens are in the games' files and broom can read them —
-// that is what internal/art and "broom cover" do — but a character cell holds at most six pixels,
-// and a cover drawn that way is a smudge next to the thing it stands for. A real picture needs a
-// terminal that takes sixel or the kitty graphics protocol, and the one this was written on takes
-// neither.
-//
-// Nothing here touches the disk, so it costs nothing to redraw at every keystroke.
+// before deciding to install it.
 func (m Model) infoBox() string {
 	// The style's width counts the border and the padding, so what is left for the text is four
 	// columns less: one frame and one space on each side. Getting this wrong wraps the lines and
@@ -793,12 +780,18 @@ func (m Model) infoBox() string {
 
 	// First line: who made it, at one end, and what it needs at the other. The name is already at
 	// the top of the box's own line in the list, so what goes here is what the list leaves out.
-	right := ""
+	right := "own IWAD"
 	if key := sel.game.IWADKey(); key != "" {
-		right = dimStyle.Render("IWAD " + key)
-	} else {
-		right = dimStyle.Render("own IWAD")
+		right = "IWAD " + key
 	}
+	// What it costs to fetch, but only while it is still something to fetch: on a game already on
+	// the disk the number answers a question nobody is asking.
+	if sel.state != store.Installed {
+		if n, _ := sel.game.Download(); n > 0 {
+			right += " · " + humanSize(n)
+		}
+	}
+	right = dimStyle.Render(right)
 	who := sel.game.Name
 	if sel.game.Author != "" {
 		who += " · " + sel.game.Author
@@ -887,10 +880,7 @@ func (m Model) wrap(s string) string {
 }
 
 // footerLines are the lines at the bottom of the screen: the shortcuts, what broom has to say,
-// the bar of the operation under way and the bar of the IWAD coming in the background. Only the
-// ones with something on them are there — a line kept empty as a placeholder is a row the list
-// could have used, and three of them at the bottom of an idle screen is what the footer used to
-// leave behind. The list always stays visible: no screen ever covers it.
+// the bar of the operation under way and the bar of the IWAD coming in the background.
 func (m Model) footerLines() []string {
 	lines := []string{m.help.View(m.helpKeys())}
 	switch {
@@ -989,11 +979,6 @@ type confirmChoice struct {
 }
 
 // confirmChoices are the answers offered for the game the cursor is on.
-//
-// A game with no files of its own has nothing to uninstall: the only thing under games/<id>/ is
-// what the user made, and the IWAD it plays with stays in shared/ for the other games. Offering
-// "delete everything" there would promise space that is not freed, so that game is asked a
-// different question with one answer fewer.
 func (m Model) confirmChoices() []confirmChoice {
 	sel, ok := m.selected()
 	switch {
@@ -1094,7 +1079,8 @@ func (m Model) detailView() string {
 		labelStyle.Render("state:    ")+state,
 		labelStyle.Render("iwad:     ")+iwad,
 		labelStyle.Render("directory:")+" "+m.layout.Game(g.ID),
-		labelStyle.Render("size:     ")+humanSize(diskUsage(m.layout.Game(g.ID))),
+		labelStyle.Render("on disk:  ")+humanSize(diskUsage(m.layout.Game(g.ID))),
+		labelStyle.Render("download: ")+downloadSize(g),
 		"",
 		labelStyle.Render("files:"),
 	)
@@ -1126,6 +1112,22 @@ func diskUsage(dir string) int64 {
 }
 
 // humanSize formats the bytes readably.
+// downloadSize says what the entry weighs, and says so honestly when it does not know. A game with
+// no files of its own downloads nothing; one whose entry leaves the size out cannot be guessed at,
+// because the sha256 pins the bytes without saying how many there are.
+func downloadSize(g catalog.Game) string {
+	n, complete := g.Download()
+	switch {
+	case len(g.Files) == 0:
+		return "nothing: it plays off the shared IWAD"
+	case n == 0:
+		return "not stated in the catalogue"
+	case !complete:
+		return "at least " + humanSize(n) + " (some files do not state their size)"
+	}
+	return humanSize(n)
+}
+
 func humanSize(n int64) string {
 	const unit = 1024
 	if n < unit {

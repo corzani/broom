@@ -83,9 +83,9 @@ type (
 )
 
 // loadCatalog reads the catalogue off the disk again.
-func loadCatalog(dir string) tea.Cmd {
+func loadCatalog(dir, cached string) tea.Cmd {
 	return func() tea.Msg {
-		games, problems, err := catalog.LoadAll(dir)
+		games, problems, err := catalog.LoadAll(dir, cached)
 		return catalogMsg{games: games, problems: problems, err: err}
 	}
 }

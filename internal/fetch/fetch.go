@@ -1,8 +1,5 @@
 // Package fetch installs the games: it takes the files the YAML points at, checks their sha256,
 // lays them out in games/<id>/files/ and writes installed.json.
-//
-// Three transports are supported: file:// for local copies, http and https with resuming, and
-// magnet links, from which only the requested files are taken.
 package fetch
 
 import (
@@ -164,21 +161,14 @@ func Install(ctx context.Context, g catalog.Game, l store.Layout, opts Options) 
 	return nil
 }
 
-// sweep throws away the downloads the installation no longer needs. The archive was only ever the
-// means: once its files are in files/ it is a second copy of the game sitting on the disk, and for
-// a package like Ashes Standalone that is 666 MiB of it.
+// sweep throws away the downloads the installation no longer needs: once the files are in files/
+// the archive is a second copy of the game, and for a package like Ashes Standalone that is
+// 666 MiB of it. It runs only after the state has been written, so a download still there after a
+// failure is what makes the next attempt resume.
 //
-// It runs only after the state has been written, that is only when the installation went through.
-// A download that is still there after a failure is what makes the next attempt resume instead of
-// starting over.
-//
-// Only what broom itself put in the cache is touched, and the two exceptions are the whole point
-// of doing this by hand rather than deleting the source that was just used:
-//
-//   - a file:// source is one of the user's own files, and resolveSource hands back its real path.
-//     Deleting that would be deleting their data.
-//   - the torrents live in a directory of their own that the client owns, and they may still be
-//     seeding. Stopping and removing those is a different decision.
+// Only what broom put in the cache is touched, which is the whole reason this is done by hand:
+// a file:// source is one of the user's own files and resolveSource hands back its real path, and
+// the torrents live in a directory the client owns and may still be seeding.
 func sweep(g catalog.Game, opts Options, linked map[string]bool) {
 	seen := map[string]bool{}
 	for _, f := range g.Files {
@@ -213,11 +203,6 @@ func sweep(g catalog.Game, opts Options, linked map[string]bool) {
 
 // KeepShared is the policy the commands and the TUI use: an archive stays in the cache while some
 // other game that is not installed yet still needs it, and goes as soon as nobody does.
-//
-// That is what makes the three Ashes episodes cost one download of their 666 MiB package instead
-// of three, whatever order they are installed in, and still leaves nothing behind once the last of
-// them is in. A game installed on its own, like The Adventures of Square, has its archive deleted
-// straight away.
 func KeepShared(games []catalog.Game, l store.Layout) func(string) bool {
 	return func(sha string) bool {
 		for _, g := range games {
@@ -278,12 +263,7 @@ func Verify(g catalog.Game, l store.Layout, opts Options) error {
 	return errors.Join(errs...)
 }
 
-// resolveSource returns the local path of the file, downloading it when needed. verified says
-// whether the sha256 was already checked during the download.
-//
-// A download goes into the cache under its sha256, so two games using the same package fetch it
-// once and an interrupted attempt resumes instead of starting over. It does not stay there: see
-// sweep, which throws it away once the installation has put its files in place.
+// resolveSource returns the local path of the file, downloading it when needed.
 func resolveSource(ctx context.Context, f catalog.File, opts Options) (local string, verified bool, err error) {
 	u, err := url.Parse(f.URL)
 	if err != nil {
@@ -405,17 +385,12 @@ func linkOrCopy(src, dst string, opts Options, label string) (linked bool, err e
 }
 
 // placeTorrent takes the requested files out of the torrent and puts them into the staging
-// directory. The torrent stays in the cache: another game picking from the same one does not
-// download it again.
+// directory.
 //
-// The cache can lie, though. The client keeps the completion state in a database of its own, and
-// if the bytes on disk are no longer there it carries on saying "complete": zeros would be copied.
-// It really happens, and it was measured with the two Freedooms in the same torrent: after
-// installing the second one, all that was left of the first in the cache was the piece straddling
-// the two files, and the reinstallation failed in a tenth of a second with the wrong sha256. So if
-// the hash does not add up, the torrent is rechecked piece by piece and retried exactly once: that
-// way the client notices what is really missing and downloads it again, instead of trusting its
-// own database.
+// The cache can lie: the client keeps the completion state in a database of its own and goes on
+// saying "complete" when the bytes are gone, so zeros would be copied. Measured with the two
+// Freedooms in one torrent — after installing the second, all that was left of the first was the
+// piece straddling them. So a wrong hash means rechecking piece by piece and retrying once.
 func placeTorrent(ctx context.Context, f catalog.File, stage string, opts Options) ([]string, error) {
 	installed, err := fetchFromTorrent(ctx, f, stage, opts, false)
 

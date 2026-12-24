@@ -358,3 +358,24 @@ func TestEnsureDoesNothingOutsideFlatpak(t *testing.T) {
 		t.Errorf("it said %q about a permission it never needed", said)
 	}
 }
+
+// +exec names a file of the game, so it has to come out as the path of that file. Left as it was
+// written it would be looked for wherever the engine happened to be started from — which for a
+// game launched from a menu entry is nowhere in particular.
+func TestExecResolvesAgainstTheGamesFiles(t *testing.T) {
+	l := store.Layout{Root: "/data"}
+	g := catalog.Game{
+		ID: "test0007",
+		Files: []catalog.File{{
+			URL: "https://example.com/game.zip", SHA256: strings.Repeat("a", 64),
+			Load: []catalog.LoadEntry{{Path: "game.wad"}, {Path: "detail.cfg"}},
+		}},
+		Command: catalog.Command{{"-iwad", "game.wad"}, {"+exec", "detail.cfg"}},
+	}
+
+	args := Args(g, l)
+	want := filepath.Join(l.Files(g.ID), "detail.cfg")
+	if i := slices.Index(args, "+exec"); i < 0 || i+1 >= len(args) || args[i+1] != want {
+		t.Errorf("+exec did not come out as the file of the game: %v", args)
+	}
+}

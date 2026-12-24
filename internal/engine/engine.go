@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,8 +19,19 @@ import (
 // FlatpakID is UZDoom's app id on Flathub.
 const FlatpakID = "org.zdoom.UZDoom"
 
-// ErrNotFound says that UZDoom is not installed.
-var ErrNotFound = errors.New("UZDoom not found: install it from Flathub (" + FlatpakID + ") or use the official AppImage")
+// ErrNotFound says that UZDoom is not installed. What it advises depends on where it is read:
+// telling somebody on Windows to install a Flatpak is telling them nothing.
+var ErrNotFound = errors.New("UZDoom not found: " + whereToGetIt())
+
+func whereToGetIt() string {
+	switch runtime.GOOS {
+	case "windows":
+		return "install it and point broom at it with --engine C:\\path\\to\\uzdoom.exe"
+	case "darwin":
+		return "install it and point broom at it with --engine /path/to/uzdoom"
+	}
+	return "install it from Flathub (" + FlatpakID + ") or use the official AppImage"
+}
 
 // Engine is the command that starts UZDoom.
 type Engine struct {
@@ -91,10 +103,9 @@ func (e Engine) Run(g catalog.Game, l store.Layout, log func(string)) error {
 }
 
 // Args builds the engine arguments for g, which must be a valid game. With `command` the order is
-// the one written in the YAML; otherwise the fixed order applies: -iwad, -file, -deh,
-// -bex, -skill, launch.args, +map. At the end broom always adds -noautoload, -savedir and -shotdir:
-// the game has to be what the YAML says, without the files the user auto-loads from their own
-// configuration.
+// the one in the YAML; otherwise it is -iwad, -file, -deh, -bex, -skill, launch.args, +map. broom
+// always adds -noautoload, -savedir and -shotdir: the game has to be what the YAML says, without
+// whatever the user auto-loads from their own configuration.
 func Args(g catalog.Game, l store.Layout) []string {
 	var args []string
 	if len(g.Command) > 0 {
@@ -157,7 +168,10 @@ func explicitArgs(g catalog.Game, l store.Layout) []string {
 				// The game's configuration is copied once into games/<id>/config.ini, so that the
 				// user's changes survive an update of the game.
 				args = append(args, l.Config(g.ID))
-			case "-file", "-deh", "-bex":
+			case "-file", "-deh", "-bex", "+exec":
+				// +exec among them because what it names is a file of the game like any other,
+				// and a path left as it was written would be looked for wherever the engine
+				// happens to have been started.
 				args = append(args, filepath.Join(files, filepath.FromSlash(v)))
 			default:
 				args = append(args, v)
@@ -182,6 +196,9 @@ func shortArgs(g catalog.Game, l store.Layout) []string {
 			deh = append(deh, p)
 		case f.Kind == catalog.KindBex:
 			bex = append(bex, p)
+		case f.Kind == catalog.KindImage:
+			// A cover is not something the engine is told about.
+			continue
 		default:
 			resources = append(resources, p)
 		}
@@ -247,15 +264,6 @@ func allowArgs(dir string) []string {
 }
 
 // Ensure makes sure the engine can reach dir, asking Flatpak for the permission when it cannot.
-//
-// broom grants it instead of printing the command and leaving the user to it, because the failure
-// it prevents does not look like itself: the engine starts, finds no IWAD, and the blame lands on
-// a download that had in fact already happened. The permission asked for is broom's own directory
-// and nothing wider, it is a user override that needs no root, and `flatpak override --user
-// --reset org.zdoom.UZDoom` takes it back.
-//
-// It is never done quietly. log is told before and after, so that a change to the user's Flatpak
-// configuration is something they read rather than something they discover.
 func (e Engine) Ensure(dir string, log func(string)) error {
 	if e.Reaches(dir) {
 		return nil
@@ -281,11 +289,7 @@ func say(log func(string), s string) {
 	}
 }
 
-// Reaches says whether the engine can read and write dir. Outside a sandbox the answer is always
-// yes: only Flatpak decides what a program may see, and it decides it for broom's data directory
-// as much as for anything else — the IWADs in shared/ and the games' files both live there, so
-// without permission the engine starts and finds nothing, which looks exactly like a download that
-// never happened.
+// Reaches says whether the engine can read and write dir.
 func (e Engine) Reaches(dir string) bool {
 	if !e.Flatpak {
 		return true

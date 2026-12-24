@@ -1,9 +1,10 @@
-# broom: a pure Go terminal program.
+# broom: a pure Go terminal program, and broom-gui, a separate one that needs cgo.
 #
 # "make" builds the binary. "make check" is what has to pass before anything is called done:
 # formatting, vet and the whole test suite.
 
 BIN     := broom
+GUIBIN  := broom-gui
 PKG     := ./cmd/broom
 DIST    := dist
 PREFIX  ?= $(HOME)/.local
@@ -20,17 +21,25 @@ LDFLAGS := -s -w
 # of C in the project — which is the reason the graphical front end was dropped.
 PLATFORMS := linux/amd64 linux/arm64 windows/amd64 darwin/amd64 darwin/arm64
 
-.PHONY: all build run check test vet fmt fmt-check static catalog release install uninstall clean help
+BUNDLE := catalog.yaml
+
+.PHONY: all build gui run check test vet fmt fmt-check static catalog bundle bundle-check release install uninstall clean help
 
 all: build
 
 build: ## Build ./broom
 	$(GO) build -ldflags="$(LDFLAGS)" -o $(BIN) $(PKG)
 
+# The graphical shelf needs cgo, because the OpenGL and GLFW bindings are C. That is why it is a
+# separate binary and a separate target: cmd/broom stays pure Go and keeps cross-compiling, and
+# only this one wants a C toolchain and the X11 and GL development packages.
+gui: ## Build ./broom-gui (needs cgo, plus the libGL and libX11 headers)
+	CGO_ENABLED=1 go build -o $(GUIBIN) ./cmd/broom-gui
+
 run: build ## Build and open the TUI
 	./$(BIN)
 
-check: fmt-check vet test ## Everything that has to pass: formatting, vet, tests
+check: fmt-check vet test bundle-check ## Everything that has to pass: formatting, vet, tests, bundle
 
 test: ## Run the test suite
 	go test ./...
@@ -55,6 +64,23 @@ static: build ## Check the binary carries no dynamic dependency
 catalog: build ## Validate the YAML files shipped in catalog/
 	./$(BIN) validate --catalog catalog
 
+# The published catalogue is one file, because one request beats one per game. It is generated and
+# committed rather than maintained by hand: catalog/ stays the single place an entry is edited, and
+# bundle-check makes the copy impossible to forget.
+bundle: ## Rebuild catalog.yaml from catalog/*.yaml
+	@{ first=1; for f in catalog/*.yaml; do \
+		if [ $$first -eq 0 ]; then echo "---"; fi; first=0; cat "$$f"; \
+	done; } > $(BUNDLE)
+	@echo "$(BUNDLE): $$(grep -c '^id:' $(BUNDLE)) game(s)"
+
+bundle-check: ## Fail if catalog.yaml is not what catalog/*.yaml would produce
+	@$(MAKE) --no-print-directory bundle BUNDLE=$(BUNDLE).check >/dev/null
+	@if ! cmp -s $(BUNDLE) $(BUNDLE).check; then \
+		rm -f $(BUNDLE).check; \
+		echo "$(BUNDLE) is stale: run make bundle"; exit 1; \
+	fi
+	@rm -f $(BUNDLE).check
+
 release: check ## Build for every platform into dist/
 	@rm -rf $(DIST) && mkdir -p $(DIST)
 	@for p in $(PLATFORMS); do \
@@ -73,8 +99,8 @@ install: build ## Copy the binary into PREFIX/bin (default ~/.local/bin)
 uninstall: ## Remove the installed binary
 	rm -f $(PREFIX)/bin/$(BIN)
 
-clean: ## Remove the binary and dist/
-	rm -rf $(BIN) $(DIST)
+clean: ## Remove the binaries and dist/
+	rm -rf $(BIN) $(GUIBIN) $(DIST)
 
 help: ## This list
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sort | awk -F':.*##' '{printf "  \033[1m%-12s\033[0m %s\n", $$1, $$2}'

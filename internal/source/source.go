@@ -1,11 +1,4 @@
 // Package source says where the games you can search for come from.
-//
-// Today the only source is the catalogue broom already holds in memory, and for that a search
-// could have been a plain function. It is an interface anyway, and the search returns its results
-// through a message instead of a return value, because tomorrow a network source (idgames,
-// Internet Archive) must be able to slot in without rewriting the TUI: that one will take seconds
-// and may fail, two things a direct call inside Update cannot cope with. The cost of this choice
-// now is a few extra lines; the cost of not making it would be redoing the interface later.
 package source
 
 import (

@@ -97,9 +97,7 @@ func DataDir(cacheDir string) string { return filepath.Join(cacheDir, "torrents"
 
 // Fetch downloads from the torrent only the files listed in wanted, which are paths inside the
 // torrent, and returns the data directory and the real paths of the files found, in the same
-// order. The real paths are needed because a name inside the torrent may be cased differently
-// from the one written in the YAML. If the files are already there, the network is left alone:
-// two games picking from the same torrent reuse the same copy.
+// order.
 func Fetch(ctx context.Context, magnet string, wanted []string, cacheDir string, opts Options) (dataDir string, found []string, err error) {
 	dataDir = DataDir(cacheDir)
 	cl, err := open(dataDir, opts)
@@ -150,9 +148,7 @@ func Fetch(ctx context.Context, magnet string, wanted []string, cacheDir string,
 	// The client keeps unfinished files with a ".part" suffix and renames them once they are
 	// complete, but the rename lands after all the bytes are already there: whoever looks for the
 	// final name straight away may not find it, and the installation would fail with a "no such
-	// file" while the file sits right in front of it. So the name that really exists is taken. A
-	// ".part" here is not half a file: the pieces have already been checked against the torrent
-	// hashes, and whoever installs verifies the sha256 of what it copies anyway.
+	// file" while the file sits right in front of it.
 	for i := range found {
 		found[i] = onDisk(dataDir, found[i])
 	}

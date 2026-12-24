@@ -1,13 +1,9 @@
 // Package desktop creates the menu entries of installed games: the .desktop files that make a
 // game show up among the system's applications.
 //
-// The entry does not duplicate the launching logic: it runs `broom play ID`, which is already the
-// command that knows how to check the installation and the IWAD, write the log and return sensible
-// exit codes. That way a game started from the menu behaves exactly like one started from the TUI,
-// and fixing the launch in one place fixes it in both.
-//
-// The engine path deliberately does not end up in the file: it is detected at every start,
-// otherwise changing UZDoom installation would mean rewriting every menu entry.
+// The entry runs `broom play ID` rather than duplicating the launching logic, so a game started
+// from the menu behaves exactly like one started from the TUI. The engine path deliberately does
+// not end up in the file: changing UZDoom installation would mean rewriting every entry.
 package desktop
 
 import (
@@ -212,12 +208,8 @@ func value(s string) string {
 	return r.Replace(s)
 }
 
-// execLine builds the value of Exec out of a list of arguments.
-//
-// Two levels of escaping overlap here, and this is the place where it is easy to get it wrong:
-// the reader first unescapes the value as a string (so `\\` becomes `\`) and only then interprets
-// the quotes. So the quoting is done first, with a single backslash, and at the very end every
-// backslash produced is doubled.
+// execLine builds the value of Exec. Two levels of escaping overlap here and it is easy to get
+// wrong: the reader unescapes the value as a string first, and only then splits it into words.
 func execLine(argv []string) string {
 	quoted := make([]string, 0, len(argv))
 	for _, a := range argv {

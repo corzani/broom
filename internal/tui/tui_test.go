@@ -1212,3 +1212,36 @@ func TestInfoBoxFollowsTheSelection(t *testing.T) {
 		t.Errorf("the box is %d rows, it has to be %d", h, infoLines+2)
 	}
 }
+
+// A store says what an install is about to cost, before it costs it. It says it where the decision
+// is made — beside the game one is looking at — and only while it is still a decision: on a game
+// already on the disk the number answers a question nobody is asking.
+func TestTheBoxSaysWhatTheDownloadCosts(t *testing.T) {
+	dir, l := testEnv(t)
+	m := load(t, dir, l)
+	sized, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	m = sized.(Model)
+	m.page = screenSearch
+
+	_, i := find(t, m, "Own Game")
+	items := m.results.Items()
+	it := items[i].(item)
+	it.game.Files[0].Size = 44161687
+	it.state = store.NotInstalled
+	items[i] = it
+	_ = m.results.SetItems(items)
+	m.results.Select(i)
+
+	if box := stripANSI(m.infoBox()); !strings.Contains(box, "42.1 MB") {
+		t.Errorf("the box does not say what it weighs:\n%s", box)
+	}
+
+	// Installed, the same entry says nothing about downloading.
+	it.state = store.Installed
+	items[i] = it
+	_ = m.results.SetItems(items)
+	m.results.Select(i)
+	if box := stripANSI(m.infoBox()); strings.Contains(box, "42.1 MB") {
+		t.Errorf("an installed game must not advertise a download:\n%s", box)
+	}
+}

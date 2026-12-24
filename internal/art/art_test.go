@@ -327,3 +327,165 @@ func TestRealGameFiles(t *testing.T) {
 		fmt.Printf("\n%s — %dx%d\n%s\n", name, b.Dx(), b.Dy(), ANSI(img, 80, Options{TrueColour: true}))
 	}
 }
+
+// buildZip writes an archive whose entries are given as name and contents, in order.
+func buildZip(t *testing.T, dir, name string, entries [][2]any) string {
+	t.Helper()
+
+	p := filepath.Join(dir, name)
+	f, err := os.Create(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+
+	w := zip.NewWriter(f)
+	for _, e := range entries {
+		at, err := w.Create(e[0].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := at.Write(e[1].([]byte)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// pngBytes is a PNG of one colour, as a mod would store its title screen.
+func pngBytes(t *testing.T, c color.RGBA) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 4, 2))
+	for x := range 4 {
+		for y := range 2 {
+			img.Set(x, y, c)
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// The shape My House ships: a PNG under a name with no extension at all. ZDoom goes by the
+// contents of a lump and the mods take it at its word, so the name cannot be trusted to say what
+// the file is — which is what a rule asking for "titlepic.png" got wrong.
+func TestTitleWithNoExtension(t *testing.T) {
+	p := buildZip(t, t.TempDir(), "mod.pk3", [][2]any{
+		{"MAPINFO", []byte("map MAP01")},
+		{"GRAPHICS/TITLEPIC", pngBytes(t, color.RGBA{R: 0x40, G: 0x80, B: 0xc0, A: 0xff})},
+	})
+
+	img, err := Cover(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, g, b, _ := img.At(0, 0).RGBA(); r>>8 != 0x40 || g>>8 != 0x80 || b>>8 != 0xc0 {
+		t.Errorf("wrong picture: %d %d %d", r>>8, g>>8, b>>8)
+	}
+}
+
+// A title screen kept as a Doom lump inside a pk3 has no colours of its own. On its own it cannot
+// be read; among a game's candidates it can, because the IWAD is one of them and that is where the
+// palette comes from.
+func TestTitleAsADoomLumpTakesThePaletteFromTheIWAD(t *testing.T) {
+	dir := t.TempDir()
+	mod := buildZip(t, dir, "mod.pk3", [][2]any{
+		{"graphics/titlepic.lmp", picture(4, 2, 1)}, // red in the palette below
+	})
+	iwad := buildWAD(t, dir, "game.wad", [][2]any{
+		{"PLAYPAL", playpal()},
+		{"TITLEPIC", picture(4, 2, 2)}, // green: the one that must not win
+	})
+
+	if _, err := Cover(mod); err == nil {
+		t.Error("a Doom lump with no palette anywhere must not come out as a picture")
+	}
+
+	img, from, err := First([]string{mod, iwad})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if from != mod {
+		t.Fatalf("the game's own title screen lost to the IWAD's: %s", from)
+	}
+	if r, g, _, _ := img.At(0, 0).RGBA(); r>>8 != 0xff || g != 0 {
+		t.Errorf("the IWAD's palette was not used: r=%d g=%d", r>>8, g>>8)
+	}
+}
+
+// A mod that ships its own palette means it for its own pictures.
+func TestTheModsOwnPaletteWins(t *testing.T) {
+	dir := t.TempDir()
+	own := make([]byte, 256*3)
+	own[1*3], own[1*3+1], own[1*3+2] = 0x00, 0x00, 0xff // index 1 is blue here, red in the IWAD
+
+	mod := buildZip(t, dir, "mod.pk3", [][2]any{
+		{"PLAYPAL", own},
+		{"graphics/TITLEPIC", picture(4, 2, 1)},
+	})
+	iwad := buildWAD(t, dir, "game.wad", [][2]any{{"PLAYPAL", playpal()}})
+
+	img, _, err := First([]string{mod, iwad})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, _, b, _ := img.At(0, 0).RGBA(); b>>8 != 0xff || r != 0 {
+		t.Errorf("the mod's own palette was not used: r=%d b=%d", r>>8, b>>8)
+	}
+}
+
+// Nothing in the archive that could be a title screen: the next candidate has to get its turn.
+func TestAZipWithNoTitleFallsThrough(t *testing.T) {
+	dir := t.TempDir()
+	mod := buildZip(t, dir, "mod.pk3", [][2]any{{"MAPINFO", []byte("map MAP01")}})
+	iwad := buildWAD(t, dir, "game.wad", [][2]any{
+		{"PLAYPAL", playpal()},
+		{"TITLEPIC", picture(4, 2, 2)},
+	})
+
+	_, from, err := First([]string{mod, iwad})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if from != iwad {
+		t.Errorf("the cover came from %s, not from the IWAD", from)
+	}
+}
+
+// A game that stands on its own keeps its title screen in an .ipk3, which is a pk3 by another
+// name: the cover has to come out of it exactly as it does out of any other.
+func TestCoverFromStandalonePk3(t *testing.T) {
+	p := buildZip(t, t.TempDir(), "game.ipk3", [][2]any{
+		{"graphics/TITLEPIC.png", pngBytes(t, color.RGBA{R: 0x11, G: 0x22, B: 0x33, A: 0xff})},
+	})
+
+	img, err := Cover(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, g, b, _ := img.At(0, 0).RGBA(); r>>8 != 0x11 || g>>8 != 0x22 || b>>8 != 0x33 {
+		t.Errorf("wrong picture: %d %d %d", r>>8, g>>8, b>>8)
+	}
+}
+
+// A picture that is already a picture: some games ship box art, and there is nothing to look for
+// inside a JPEG.
+func TestCoverFromAPlainPicture(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "boxart.png")
+	if err := os.WriteFile(p, pngBytes(t, color.RGBA{R: 0x90, G: 0x30, B: 0x20, A: 0xff}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	img, err := Cover(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, g, b, _ := img.At(0, 0).RGBA(); r>>8 != 0x90 || g>>8 != 0x30 || b>>8 != 0x20 {
+		t.Errorf("wrong picture: %d %d %d", r>>8, g>>8, b>>8)
+	}
+}

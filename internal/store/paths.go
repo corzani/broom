@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 
 	"broom/internal/catalog"
@@ -23,6 +24,13 @@ func DefaultCatalogDir() (string, error) {
 // DataDir returns $XDG_DATA_HOME/broom, or ~/.local/share/broom when the variable is unset or is
 // not an absolute path (the XDG specification requires it to be ignored).
 func DataDir() (string, error) {
+	if runtime.GOOS == "windows" {
+		dir, err := os.UserConfigDir()
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(dir, "broom", "data"), nil
+	}
 	if dir := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(dir) {
 		return filepath.Join(dir, "broom"), nil
 	}
@@ -41,6 +49,18 @@ func DownloadsDir() (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, "broom", "downloads"), nil
+}
+
+// CachedCatalog returns the file the downloaded catalogue is kept in. It lives in the cache and
+// not among the data because it can be fetched again: what would be lost by deleting it is a round
+// trip, not anything the user made. Nothing else in broom is written there by hand, and a machine
+// that has never fetched it simply has no such file.
+func CachedCatalog() (string, error) {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "broom", "catalog.yaml"), nil
 }
 
 // Layout works out broom's data paths starting from the data directory.
@@ -132,6 +152,11 @@ func (l Layout) Remove(id string, keepSaves bool) error {
 // its own title and not the IWAD's.
 func (l Layout) CoverCandidates(g catalog.Game) []string {
 	var paths []string
+	// A picture the entry names comes before anything read out of the game, because it was named
+	// for exactly this and the game may have no title screen at all to fall back on.
+	if g.Cover != "" {
+		paths = append(paths, filepath.Join(l.Files(g.ID), filepath.FromSlash(g.Cover)))
+	}
 	installed := g.InstalledFiles()
 	for i := len(installed) - 1; i >= 0; i-- {
 		paths = append(paths, filepath.Join(l.Files(g.ID), filepath.FromSlash(installed[i].Path)))

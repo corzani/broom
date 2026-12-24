@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path"
 	"slices"
 	"sync"
@@ -46,11 +47,21 @@ var Builtin = sync.OnceValue(func() []Game {
 	return games
 })
 
-// LoadAll merges the built-in games with the ones written by the user. On an id clash the user
-// wins, so that a built-in entry can be corrected without recompiling broom. A catalogue directory
-// that does not exist is not a fatal error: the built-in games remain, and the fact is reported
-// among the problems.
-func LoadAll(dir string) (games []Game, problems []Problem, err error) {
+// LoadAll merges the three places a game can come from, in this order of precedence:
+//
+//  1. the YAML files the user wrote in dir;
+//  2. the catalogue downloaded from wherever broom was told to fetch it, held in the file at
+//     cached — empty, or missing on the disk, simply means there is none;
+//  3. the games built into the binary.
+//
+// On an id clash the earlier layer wins. That is what lets a user correct a downloaded or built-in
+// entry without recompiling anything and without the next update undoing the fix, and it is the
+// same rule at both joins rather than two rules to remember.
+//
+// A catalogue directory that does not exist is not a fatal error: the other two layers remain, and
+// the fact is reported among the problems. A downloaded catalogue that cannot be read is reported
+// the same way: it is somebody else's file, so a broken one must not stop broom from starting.
+func LoadAll(dir, cached string) (games []Game, problems []Problem, err error) {
 	user, problems, err := Load(dir)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
@@ -62,16 +73,45 @@ func LoadAll(dir string) (games []Game, problems []Problem, err error) {
 		})
 	}
 
-	taken := map[string]bool{}
-	for _, g := range user {
-		taken[g.ID] = true
+	downloaded, problem := loadCached(cached)
+	if problem != nil {
+		problems = append(problems, *problem)
 	}
+
 	games = slices.Clone(user)
-	for _, g := range Builtin() {
-		if !taken[g.ID] {
-			games = append(games, g)
+	for _, layer := range [][]Game{downloaded, Builtin()} {
+		taken := map[string]bool{}
+		for _, g := range games {
+			taken[g.ID] = true
+		}
+		for _, g := range layer {
+			if !taken[g.ID] {
+				games = append(games, g)
+			}
 		}
 	}
 	Sort(games)
 	return games, problems, nil
+}
+
+// loadCached reads the downloaded catalogue. Absent is the ordinary case and not a problem: broom
+// works without one, and on a machine that has never fetched it there is nothing to report.
+func loadCached(path string) ([]Game, *Problem) {
+	if path == "" {
+		return nil, nil
+	}
+	f, err := os.Open(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, &Problem{Path: path, Err: err}
+	}
+	defer f.Close()
+
+	games, err := ParseAll(f, "(downloaded)")
+	if err != nil {
+		return nil, &Problem{Path: path, Err: err}
+	}
+	return games, nil
 }

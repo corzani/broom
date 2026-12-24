@@ -2,4 +2,8 @@
 # that name at any depth — including the directory cmd/broom/, whose source then disappears from
 # the repository without a word.
 /broom
+/broom-gui
 /dist/
+# Game files, which broom downloads and the repository never carries.
+/*.zip
+/*.pk3

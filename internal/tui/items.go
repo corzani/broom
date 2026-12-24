@@ -49,11 +49,6 @@ func (i item) FilterValue() string { return i.game.Name + " " + i.game.Author }
 
 // status is what the list says on the right of a line: what is worth knowing that the page does
 // not already say by itself.
-//
-// Each of the two pages holds games in one installation state — the library the installed ones,
-// the search the ones that are not — so writing that state on every line of it says nothing at
-// all. What is left is the state when it is the other one, which is how a game that needs updating
-// stands out among the things to install, and the IWAD when the IWAD is a problem.
 func (i item) status(library bool) string {
 	key := i.game.IWADKey()
 	iwad := ""
@@ -147,12 +142,7 @@ func installedOnly(games []catalog.Game, l store.Layout) []catalog.Game {
 	return pick(games, l, true)
 }
 
-// notInstalled keeps the games the search shows, which are the ones not already on the disk. A
-// result one already has is not a result: the library is where those live, and listing them here
-// again is a row spent saying "you have this one".
-//
-// A game that needs updating is not installed as far as this is concerned, and rightly so: it does
-// not appear in the library either, and the search is where one presses "i" to put that right.
+// notInstalled keeps the games the search shows, which are the ones not already on the disk.
 func notInstalled(games []catalog.Game, l store.Layout) []catalog.Game {
 	return pick(games, l, false)
 }
