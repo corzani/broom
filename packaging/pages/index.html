@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Broom for UZDoom</title>
+<meta name="description" content="A launcher that downloads, checks and starts UZDoom games and mods.">
+<meta property="og:title" content="Broom">
+<meta property="og:description" content="A launcher that downloads, checks and starts UZDoom games and mods.">
+<meta property="og:image" content="https://corzani.github.io/broom/shelf.webp">
+<link rel="icon" href="icon.svg">
+<style>
+@font-face{font-family:"Inter Display";font-weight:900;font-display:swap;src:url(InterDisplay-Black.ttf)}
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(Inter-Regular.ttf)}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(Inter-SemiBold.ttf)}
+:root{color-scheme:dark;--red:#b93420;--night:#1c1430;--deep:#120c20;--cream:#fbeed3;--soft:#cdbfd6;--gold:#f0b04e}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--deep)}
+body{margin:0;background:var(--night);color:var(--cream);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(32px,5vw,72px) max(5vw,16px)}
+.band>*{max-width:1120px;margin-inline:auto}
+h1,h2{font-family:"Inter Display",Inter,system-ui,sans-serif;font-weight:900;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5.4vw,56px)}
+h2{font-size:clamp(25px,3vw,34px);margin-bottom:24px}
+h3{font-size:18px;font-weight:600;margin:0 0 4px}
+p{margin:0;max-width:62ch}
+a{color:inherit;text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;padding-bottom:clamp(28px,4vw,52px)}
+nav a{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600}
+nav a:first-child{margin-right:auto;font-size:20px;text-decoration:none}
+nav img{width:44px;height:44px}
+.top{background:var(--red);padding-top:16px;padding-bottom:0}
+.lead{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px clamp(28px,5vw,72px);align-items:end}
+.lead p{font-size:19px;margin-top:18px}
+.cmd{display:flex;background:var(--night);border-radius:12px;overflow:hidden}
+.cmd code{flex:1;padding:16px;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.cmd button{flex:none;min-width:84px;border:0;background:var(--gold);color:var(--night);font:600 16px Inter,system-ui,sans-serif;cursor:pointer}
+.lead .note{font-size:15px;margin-top:12px}
+code,pre{font-family:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+.shot{background:linear-gradient(var(--red) 55%,var(--night) 55%);padding-block:clamp(28px,4vw,52px) 0}
+.shot img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 50px #0009}
+.shot figcaption{font-size:14px;color:var(--soft);padding-top:12px}
+figure{margin:0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px clamp(28px,5vw,64px)}
+.facts p,.games span,.plain p{color:var(--soft)}
+.deep{background:var(--deep)}
+.games{list-style:none;padding:0;margin:0 auto;border-top:1px solid #ffffff2b}
+.games li{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:2px 32px;padding:14px 0;border-bottom:1px solid #ffffff2b}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:40px clamp(28px,5vw,72px)}
+.plain p+p{margin-top:14px}
+pre{margin:18px 0 0;padding:18px;background:var(--deep);border-radius:12px;overflow-x:auto;font-size:14.5px;line-height:1.7}
+footer{font-size:14px;color:var(--soft);background:var(--deep)}
+footer p{max-width:none}footer p+p{margin-top:8px}
+</style>
+</head>
+<body>
+<header class="band top">
+  <nav>
+    <a href="./"><img src="icon.svg" alt="">Broom</a>
+    <a href="https://github.com/corzani/broom">Source</a>
+    <a href="https://github.com/corzani/broom/releases/latest">Downloads</a>
+  </nav>
+  <div class="lead">
+    <div>
+      <h1>A launcher for UZDoom games and mods</h1>
+      <p>Choose a game. Broom downloads it, checks every file and starts it with the right options.</p>
+    </div>
+    <div>
+      <div class="cmd"><code id="install">flatpak install --user https://corzani.github.io/broom/io.github.corzani.Broom.flatpakref</code><button id="copy" type="button">Copy</button></div>
+      <p class="note">For Linux on x86-64. Or <a href="io.github.corzani.Broom.flatpakref">open it in your software centre</a>. Updates arrive with those of your other apps.</p>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="band shot">
+    <figure>
+      <img src="shelf.webp" width="1600" height="900" alt="Broom's shelf with the covers of Freedoom Phase 1 and Phase 2, the second one chosen and marked as installed">
+      <figcaption>The graphical shelf, here with Freedoom alone. Artwork by the <a href="https://freedoom.github.io/">Freedoom project</a>, BSD licence.</figcaption>
+    </figure>
+  </div>
+
+  <section class="band">
+    <h2>Nothing else to set up</h2>
+    <div class="facts">
+      <div><h3>The engine is included</h3><p>UZDoom is part of the Flatpak and runs inside the same sandbox.</p></div>
+      <div><h3>Free games from the start</h3><p>Freedoom is downloaded by itself: two complete games, no Doom needed.</p></div>
+      <div><h3>Only the right files</h3><p>Each game lists the SHA-256 of its files. A download that does not match is refused.</p></div>
+      <div><h3>Saves kept apart</h3><p>Every game has its own saves and screenshots, so mods never mix.</p></div>
+      <div><h3>Downloads that resume</h3><p>An interrupted download carries on from where it stopped.</p></div>
+      <div><h3>Your own games too</h3><p>One small text file describes a game. <a href="https://github.com/corzani/broom#adding-a-game">How to add one</a>.</p></div>
+    </div>
+  </section>
+
+  <section class="band deep">
+    <h2>In the catalogue</h2>
+    <ul class="games">
+      <li><b>Freedoom Phase 1</b><span>Four episodes, compatible with Doom</span></li>
+      <li><b>Freedoom Phase 2</b><span>32 maps, compatible with Doom II</span></li>
+      <li><b>Ashes 2063: Enriched Edition</b><span>First episode of Ashes, with Dead Man Walking</span></li>
+      <li><b>Ashes: Afterglow</b><span>Second episode of Ashes</span></li>
+      <li><b>Ashes: Hard Reset</b><span>Another chapter of Ashes</span></li>
+      <li><b>The Adventures of Square</b><span>A game of its own, episodes 1 and 2</span></li>
+    </ul>
+  </section>
+
+  <section class="band">
+    <div class="two">
+      <div class="plain">
+        <h2>From the terminal</h2>
+        <p>Broom began as a terminal program, and everything can be done from there.</p>
+<pre>flatpak run io.github.corzani.Broom
+flatpak run io.github.corzani.Broom list
+flatpak run io.github.corzani.Broom help</pre>
+      </div>
+      <div class="plain">
+        <h2>Without Flatpak</h2>
+        <p>The <a href="https://github.com/corzani/broom/releases/latest">latest release</a> has the terminal program for Linux, Windows and macOS. It needs UZDoom installed separately.</p>
+        <p>The Windows and macOS versions are built but have not been tried yet. If you use one, <a href="https://github.com/corzani/broom/issues">say how it went</a>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="band">
+  <p>Broom is under the <a href="https://github.com/corzani/broom/blob/master/LICENSE">MIT licence</a>, as is and without warranty. The games belong to their authors and are downloaded from the addresses in the catalogue.</p>
+  <p>The Flatpak includes <a href="https://flathub.org/apps/org.zdoom.UZDoom">UZDoom as built by Flathub</a>, under the GPL 3; its source is at <a href="https://github.com/UZDoom/UZDoom">github.com/UZDoom/UZDoom</a>. The archive is signed: <a href="broom.flatpakrepo">broom.flatpakrepo</a>.</p>
+</footer>
+<script>
+{
+  const button = document.getElementById('copy');
+  button.addEventListener('click', async () => {
+    const code = document.getElementById('install');
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = 'Copied';
+    } catch {
+      getSelection().selectAllChildren(code);
+      button.textContent = 'Selected';
+    }
+    setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+  });
+}
+</script>
+</body>
+</html>

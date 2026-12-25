@@ -5,7 +5,7 @@
 # BUNDLE: the .flatpak the CI builds; OUT: the folder to publish; KEY: the id of the signing key, in gpg's keyring
 # (GNUPGHOME if set). In OUT: repo/ (the signed archive), broom.flatpakrepo (adds the archive),
 # io.github.corzani.Broom.flatpakref (installs Broom from it), Broom.flatpak (a signed bundle that updates from it)
-# and index.html. The public key is packaging/flatpak/broom-repo.gpg.
+# and the page in packaging/pages. The public key is packaging/flatpak/broom-repo.gpg.
 set -e
 cd "$(dirname "$0")/.."
 bundle=$1 out=$2 key=$3
@@ -42,17 +42,7 @@ RuntimeRepo=$flathub
 IsRuntime=false
 GPGKey=$gpgkey
 EOF
-cat > "$out/index.html" <<EOF
-<!DOCTYPE html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Broom for Linux (Flatpak)</title>
-<style>body{font:16px/1.5 system-ui,sans-serif;max-width:40em;margin:3em auto;padding:0 1em}code{background:#eee;padding:2px 4px;border-radius:3px}</style>
-<h1>Broom for Linux (Flatpak)</h1>
-<p>Install it with <a href="io.github.corzani.Broom.flatpakref">io.github.corzani.Broom.flatpakref</a> (opens in GNOME Software or KDE Discover), or:</p>
-<p><code>flatpak install --user $url/io.github.corzani.Broom.flatpakref</code></p>
-<p>It then updates with the other apps. The archive is signed: <a href="broom.flatpakrepo">broom.flatpakrepo</a>.
-Other systems and the source: <a href="https://github.com/corzani/broom">github.com/corzani/broom</a>.</p>
-<p>It includes <a href="https://flathub.org/apps/org.zdoom.UZDoom">UZDoom</a> as built by Flathub, under the GPL 3; its source is at
-<a href="https://github.com/UZDoom/UZDoom">github.com/UZDoom/UZDoom</a>.</p>
-</html>
-EOF
+sed "s|https://corzani.github.io/broom|$url|g" packaging/pages/index.html > "$out/index.html"
+cp packaging/pages/shelf.webp packaging/flatpak/icon.svg internal/gui/fonts/*.ttf "$out"
+cp internal/gui/fonts/LICENSE.txt "$out/Inter-LICENSE.txt"
 touch "$out/.nojekyll"
