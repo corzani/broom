@@ -73,23 +73,29 @@ func open(dataDir string, opts Options) (*at.Client, error) {
 		return nil, err
 	}
 
+	c, err := at.NewClient(clientConfig(dataDir, opts))
+	if err != nil {
+		return nil, err
+	}
+	client = c
+	return client, nil
+}
+
+func clientConfig(dataDir string, opts Options) *at.ClientConfig {
 	cfg := at.NewDefaultClientConfig()
 	cfg.DataDir = dataDir
 	cfg.Seed = opts.Seed
 	cfg.NoUpload = !opts.Seed
+	// Being reachable from outside only serves whoever shares: a download opens its own
+	// connections, so the router is left alone.
+	cfg.NoDefaultPortForwarding = !opts.Seed
 	// A random port: the library's default one is fixed, and a single seeder running on the same
 	// machine would be enough to stop broom from starting with "address already in use".
 	cfg.ListenPort = 0
 	if opts.Config != nil {
 		opts.Config(cfg)
 	}
-
-	c, err := at.NewClient(cfg)
-	if err != nil {
-		return nil, err
-	}
-	client = c
-	return client, nil
+	return cfg
 }
 
 // DataDir is the directory the torrent data ends up in, inside the cache.

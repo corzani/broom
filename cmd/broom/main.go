@@ -43,7 +43,7 @@ const usage = `usage: broom [command] [options]
 with no command the TUI opens.
 
 commands:
-  tui [--catalog DIR] [--engine PATH]          opens the TUI
+  tui [--catalog DIR] [--engine PATH] [--seed] opens the TUI; --seed shares its torrents while open
   newid                                        prints a new id to put in a YAML
   validate [--catalog DIR]                     checks the catalogue's YAML files
   list [--catalog DIR] [--engine PATH] [--json] lists the games and their state
@@ -338,6 +338,7 @@ func tuiCmd(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	dirFlag := catalogFlag(fs)
 	enginePath := engineFlag(fs)
+	seed := fs.Bool("seed", false, "share the torrents downloaded in this session until broom is closed")
 	if code, done := parseFlags(fs, args); done {
 		return code
 	}
@@ -354,7 +355,7 @@ func tuiCmd(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
-	if err := tui.Run(dir, store.Layout{Root: data}, *enginePath); err != nil {
+	if err := tui.Run(dir, store.Layout{Root: data}, *enginePath, *seed); err != nil {
 		return fail(stderr, err)
 	}
 	return exitOK

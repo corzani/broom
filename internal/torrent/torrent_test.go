@@ -53,6 +53,16 @@ func TestDataDir(t *testing.T) {
 	}
 }
 
+// Sharing is asked for, never assumed: without it nothing is uploaded and no port is opened.
+func TestSharingIsOffUnlessAskedFor(t *testing.T) {
+	if cfg := clientConfig(t.TempDir(), Options{}); cfg.Seed || !cfg.NoUpload || !cfg.NoDefaultPortForwarding {
+		t.Errorf("by default: Seed %v, NoUpload %v, NoDefaultPortForwarding %v", cfg.Seed, cfg.NoUpload, cfg.NoDefaultPortForwarding)
+	}
+	if cfg := clientConfig(t.TempDir(), Options{Seed: true}); !cfg.Seed || cfg.NoUpload || cfg.NoDefaultPortForwarding {
+		t.Errorf("when asked for: Seed %v, NoUpload %v, NoDefaultPortForwarding %v", cfg.Seed, cfg.NoUpload, cfg.NoDefaultPortForwarding)
+	}
+}
+
 func TestCloseAllWithNoClient(t *testing.T) {
 	// Closing when nothing was ever downloaded must not blow up: it happens on every exit of
 	// broom, which is the normal case.

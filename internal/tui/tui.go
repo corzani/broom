@@ -124,6 +124,7 @@ type job struct {
 // Model is the state of the TUI.
 type Model struct {
 	catalogDir string
+	seed       bool // share the torrents while broom is open
 	// cached is the file the downloaded catalogue is kept in. Empty when the cache directory
 	// cannot be worked out at all, which LoadAll reads as "there is no downloaded catalogue" —
 	// the right answer, since without a cache directory there could not be one.
@@ -225,12 +226,15 @@ func New(catalogDir string, l store.Layout, enginePath string) Model {
 	}
 }
 
-// Run opens the TUI and keeps it open until it exits. On closing it also stops the torrent
-// sharing: nothing must keep uploading after the user has closed broom.
-func Run(catalogDir string, l store.Layout, enginePath string) error {
+// Run opens the TUI and keeps it open until it exits. With seed the torrents it downloads are
+// shared for as long as it is open, and closing it stops that: nothing must keep uploading after
+// the user has closed broom.
+func Run(catalogDir string, l store.Layout, enginePath string, seed bool) error {
 	defer torrent.CloseAll()
 
-	_, err := tea.NewProgram(New(catalogDir, l, enginePath)).Run()
+	m := New(catalogDir, l, enginePath)
+	m.seed = seed
+	_, err := tea.NewProgram(m).Run()
 	return err
 }
 
@@ -562,7 +566,7 @@ func (m Model) onKeySearch(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.status = "nothing to install: this game plays off the shared IWAD"
 			return m, nil
 		}
-		return m.startJob(actInstall, sel.game, startInstall(m.events, sel.game, m.games, m.layout))
+		return m.startJob(actInstall, sel.game, startInstall(m.events, sel.game, m.games, m.layout, m.seed))
 	}
 
 	var cmd tea.Cmd
@@ -604,7 +608,7 @@ func (m Model) onKeyList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		if sel.state != store.Installed {
 			m.playAfter = true
-			return m.startJob(actInstall, sel.game, startInstall(m.events, sel.game, m.games, m.layout))
+			return m.startJob(actInstall, sel.game, startInstall(m.events, sel.game, m.games, m.layout, m.seed))
 		}
 		return m.startJob(actPlay, sel.game, startPlay(m.events, sel.game, m.layout, m.engine))
 
@@ -615,7 +619,7 @@ func (m Model) onKeyList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.status = "nothing to install: this game plays off the shared IWAD"
 			return m, nil
 		}
-		return m.startJob(actInstall, sel.game, startInstall(m.events, sel.game, m.games, m.layout))
+		return m.startJob(actInstall, sel.game, startInstall(m.events, sel.game, m.games, m.layout, m.seed))
 
 	case key.Matches(msg, m.keys.Verify):
 		if !sel.ownFiles() {

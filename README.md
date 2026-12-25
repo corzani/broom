@@ -73,6 +73,13 @@ broom iwad --download         # download Freedoom, which most of the catalogue r
 
 `broom help` lists every command. If UZDoom is somewhere unusual, pass `--engine PATH`.
 
+### Torrents and sharing
+
+broom does not upload what it downloads. To share the torrents you install, for as long as broom is
+open, start it with `broom tui --seed`. Share only what its licence lets you redistribute.
+
+Downloading from a torrent shows your IP address to the other peers either way.
+
 ## The graphical shelf
 
 `broom-gui` shows the same games as a wall of covers. It is a separate program because it uses

@@ -141,9 +141,7 @@ func send(ch chan<- tea.Msg, msg tea.Msg) {
 // options wires fetch's callbacks to the message channel, marking them with the operation.
 func options(ch chan tea.Msg, a action, id string) fetch.Options {
 	return fetch.Options{
-		// Sharing goes on while broom is open: on exit CloseAll stops everything.
-		Seed: true,
-		Log:  func(s string) { send(ch, logMsg{action: a, id: id, text: s}) },
+		Log: func(s string) { send(ch, logMsg{action: a, id: id, text: s}) },
 		Progress: func(file string, done, total int64) {
 			send(ch, progressMsg{action: a, id: id, file: file, done: done, total: total})
 		},
@@ -167,9 +165,10 @@ func start(ch chan tea.Msg, a action, id string, run func(fetch.Options) error) 
 // startInstall takes the whole catalogue and not only the game because of the cache: once the
 // installation is done the downloaded archive is thrown away, unless another game that is not
 // installed yet is waiting for the same one.
-func startInstall(ch chan tea.Msg, g catalog.Game, games []catalog.Game, l store.Layout) tea.Cmd {
+func startInstall(ch chan tea.Msg, g catalog.Game, games []catalog.Game, l store.Layout, seed bool) tea.Cmd {
 	return start(ch, actInstall, g.ID, func(o fetch.Options) error {
 		o.Keep = fetch.KeepShared(games, l)
+		o.Seed = seed
 		return fetch.Install(context.Background(), g, l, o)
 	})
 }
