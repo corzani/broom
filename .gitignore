@@ -7,3 +7,11 @@
 # Game files, which broom downloads and the repository never carries.
 /*.zip
 /*.pk3
+# What a Flatpak build leaves behind.
+/.flatpak-builder/
+/flatpak-build/
+/flatpak-repo/
+/pages/
+/*.flatpak
+/packaging/flatpak/broom
+/packaging/flatpak/broom-gui

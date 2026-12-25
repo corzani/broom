@@ -20,6 +20,34 @@ untested.
 
 ## Install
 
+### Flatpak
+
+On Linux this is the easy way: UZDoom is included and updates arrive with those of your other apps.
+
+```sh
+flatpak install --user https://corzani.github.io/broom/io.github.corzani.Broom.flatpakref
+```
+
+The menu opens the graphical shelf. The terminal interface and every command are there too:
+
+```sh
+flatpak run io.github.corzani.Broom
+flatpak run io.github.corzani.Broom list
+```
+
+This copy keeps to itself: its games, saves and catalogue are under
+`~/.var/app/io.github.corzani.Broom/`, apart from those of a broom installed another way. It can
+read Steam's folders, to import IWADs, and no others of yours, so a `file://` address needs
+`flatpak override --user --filesystem=FOLDER:ro io.github.corzani.Broom` first. Shortcuts in the
+applications menu do not work from it.
+
+### Programs
+
+Each [release](https://github.com/corzani/broom/releases) also has `broom` alone for Linux, Windows
+and macOS. It needs UZDoom installed separately.
+
+### From source
+
 You need [Go](https://go.dev/dl/) 1.26.12 or newer, and UZDoom: either `uzdoom` on your `PATH`, or
 the Flatpak, which broom finds by itself:
 
@@ -151,10 +179,26 @@ make help     # every target
 
 `make check` covers `broom-gui` too, so it needs the same compilers and headers.
 
+### Releasing
+
+Merge `master` into `release` and push it:
+
+```sh
+git switch release && git merge master && git push && git switch master
+```
+
+When every check passes, the CI raises the minor version, tags it, publishes the release and puts
+the signed Flatpak archive on GitHub Pages. Afterwards bring the version back to `master` with
+`git fetch && git merge --ff-only origin/release && git push`. The key is the `FLATPAK_GPG_KEY`
+secret; its public half is `packaging/flatpak/broom-repo.gpg`.
+
 ## Licence
 
 broom is released under the [MIT licence](LICENSE), as is and without warranty. The Inter fonts in
 `internal/gui/fonts` are under the [SIL Open Font License](internal/gui/fonts/LICENSE.txt).
+
+The Flatpak includes [UZDoom](https://github.com/UZDoom/UZDoom) as built by Flathub, a separate
+program under the GPL 3.
 
 broom does not include any game. The games in the catalogue belong to their authors and are
 downloaded from the addresses in each entry.

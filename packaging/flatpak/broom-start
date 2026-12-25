@@ -1,0 +1,10 @@
+#!/bin/sh
+# What the applications menu opens. The shelf cannot fetch the catalogue or Freedoom, and a new
+# installation has neither. Only the very first start waits, and not for long.
+if [ -f "$XDG_CACHE_HOME/broom/catalog.yaml" ]; then
+	broom catalog --update >/dev/null 2>&1 &
+else
+	timeout 20 broom catalog --update
+fi
+broom iwad --download >/dev/null 2>&1 &
+exec broom-gui "$@"

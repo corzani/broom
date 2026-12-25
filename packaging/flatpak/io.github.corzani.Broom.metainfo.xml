@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.corzani.Broom</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT AND GPL-3.0-only</project_license>
+  <name>Broom</name>
+  <summary>Download and play UZDoom games and mods</summary>
+  <developer id="io.github.corzani">
+    <name>Jacopo Corzani</name>
+  </developer>
+  <description>
+    <p>A shelf of games and mods for the Doom engine. Broom downloads what a game needs, checks it, installs it and starts it with the right options.</p>
+    <p>UZDoom is included and Freedoom is downloaded by itself, so there is nothing else to set up. Everything can also be done from the terminal.</p>
+  </description>
+  <launchable type="desktop-id">io.github.corzani.Broom.desktop</launchable>
+  <url type="homepage">https://github.com/corzani/broom</url>
+  <url type="bugtracker">https://github.com/corzani/broom/issues</url>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-fantasy">intense</content_attribute>
+    <content_attribute id="violence-bloodshed">intense</content_attribute>
+  </content_rating>
+  <categories>
+    <category>Game</category>
+  </categories>
+  <releases>
+    <release version="0.0.0" date="2026-12-25"/>
+  </releases>
+</component>

@@ -1,0 +1,52 @@
+# Flatpak of broom. The two programs are the ones the CI builds, copied here before flatpak-builder runs.
+#
+# UZDoom comes along as the base, so the engine is in /app/bin and runs inside this same sandbox. The
+# other way was leave to start programs on the host, which is leave to do anything.
+app-id: io.github.corzani.Broom
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+base: org.zdoom.UZDoom
+base-version: stable
+command: broom
+finish-args:
+  - --share=ipc
+  - --share=network
+  # The shelf only speaks X11; the engine takes either.
+  - --socket=x11
+  - --socket=wayland
+  - --socket=pulseaudio
+  # Game controllers. Older Flatpaks have no narrower name for them.
+  - --device=all
+  # Where Steam keeps the IWADs `broom iwad --import` can copy.
+  - --filesystem=~/.local/share/Steam/steamapps:ro
+  - --filesystem=~/.var/app/com.valvesoftware.Steam/data/Steam/steamapps:ro
+modules:
+  - name: broom
+    buildsystem: simple
+    build-commands:
+      # The engine's own menu entry, icons and description would be exported as if they were ours.
+      - rm -rf /app/share/applications /app/share/metainfo /app/share/app-info /app/share/icons /app/share/mime
+      - install -Dm755 -t /app/bin broom broom-gui broom-start
+      - install -Dm644 -t /app/share/applications io.github.corzani.Broom.desktop
+      - install -Dm644 -t /app/share/metainfo io.github.corzani.Broom.metainfo.xml
+      - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/io.github.corzani.Broom.png
+      - install -Dm644 LICENSE /app/share/licenses/io.github.corzani.Broom/LICENSE
+      - install -Dm644 LICENSE.txt /app/share/licenses/io.github.corzani.Broom/Inter.txt
+    sources:
+      - type: file
+        path: broom
+      - type: file
+        path: broom-gui
+      - type: file
+        path: broom-start
+      - type: file
+        path: io.github.corzani.Broom.desktop
+      - type: file
+        path: io.github.corzani.Broom.metainfo.xml
+      - type: file
+        path: icon.png
+      - type: file
+        path: ../../LICENSE
+      - type: file
+        path: ../../internal/gui/fonts/LICENSE.txt

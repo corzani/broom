@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Broom
+Comment=Download and play UZDoom games and mods
+Exec=broom-start
+Icon=io.github.corzani.Broom
+Terminal=false
+Categories=Game;
+Keywords=doom;uzdoom;wad;freedoom;launcher;
