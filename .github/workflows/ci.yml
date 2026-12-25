@@ -159,6 +159,7 @@ jobs:
             flatpak remote-add --user --gpg-import=test.gpg broom "file://$PWD/pages/repo"
             flatpak install --user -y --noninteractive --no-deps broom $APP'
       # Inside the sandbox: the libraries are there, broom finds the engine, and the engine starts.
+      # A runner has no screen, and without one the engine gives up before saying anything.
       - name: The installed Flatpak works
         run: |
           dbus-run-session -- flatpak run --user --command=sh $APP -ec '
@@ -166,8 +167,8 @@ jobs:
             broom catalog --update
             broom iwad --download
             broom cmdline 6939d3dd7aad | grep "^/app/bin/uzdoom "
-            timeout 60 uzdoom -norun -nosound -stdout -iwad "$XDG_DATA_HOME/broom/shared/freedoom2.wad" > /tmp/log 2>&1 || true
-            grep "UZDoom version" /tmp/log'
+            SDL_VIDEODRIVER=dummy timeout 60 uzdoom -norun -nosound -stdout -iwad "$XDG_DATA_HOME/broom/shared/freedoom2.wad" > /tmp/log 2>&1 || true
+            cat /tmp/log; grep -q "UZDoom version" /tmp/log; grep -q "adding .*/freedoom2.wad" /tmp/log'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: broom-flatpak
