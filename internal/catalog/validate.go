@@ -130,6 +130,10 @@ func (g Game) checkCommand(c *check, installed map[string]string, order []string
 		}
 
 		opt, values := group[0], group[1:]
+		if err := validateOption(opt); err != nil {
+			c.failf("%s: %w", where, err)
+			continue
+		}
 		switch opt {
 		case "-iwad":
 			iwads++
@@ -138,8 +142,8 @@ func (g Game) checkCommand(c *check, installed map[string]string, order []string
 			g.checkFileOption(c, where, opt, values, installed, used)
 		default:
 			for _, v := range values {
-				if strings.TrimSpace(v) == "" {
-					c.failf("%s: empty value", where)
+				if err := validateValue(v); err != nil {
+					c.failf("%s: %w", where, err)
 				}
 			}
 		}
@@ -236,6 +240,10 @@ func (g Game) checkShortForm(c *check, installed map[string]string, order []stri
 	}
 	if strings.ContainsFunc(g.Launch.Map, unicode.IsSpace) {
 		c.failf("launch.map %q: cannot hold spaces", g.Launch.Map)
+	} else if g.Launch.Map != "" {
+		if err := validateValue(g.Launch.Map); err != nil {
+			c.failf("launch.map: %w", err)
+		}
 	}
 	for i, arg := range g.Launch.Args {
 		switch {
@@ -243,8 +251,57 @@ func (g Game) checkShortForm(c *check, installed map[string]string, order []stri
 			c.failf("launch.args[%d]: empty argument", i)
 		case slices.ContainsFunc(managedArgs, func(m string) bool { return strings.EqualFold(m, arg) }):
 			c.failf("launch.args[%d]: %s is managed by broom, use the YAML fields or command", i, arg)
+		case strings.EqualFold(arg, "+exec"):
+			c.failf("launch.args[%d]: +exec names a file of the game, it goes in command", i)
+		case isOption(arg):
+			if err := validateOption(arg); err != nil {
+				c.failf("launch.args[%d]: %w", i, err)
+			}
+		default:
+			if err := validateValue(arg); err != nil {
+				c.failf("launch.args[%d]: %w", i, err)
+			}
 		}
 	}
+}
+
+func isOption(arg string) bool {
+	return (strings.HasPrefix(arg, "-") || strings.HasPrefix(arg, "+")) && !numberRe.MatchString(arg)
+}
+
+// validateOption checks the name of an option. The engine ignores case, so a "-FILE" let through as
+// an unknown option would load files nobody looked at.
+func validateOption(opt string) error {
+	if !argRe.MatchString(opt) {
+		return fmt.Errorf("%q: an option is - or + and a single word", opt)
+	}
+	for _, known := range commandFileArgs {
+		if strings.EqualFold(known, opt) && known != opt {
+			return fmt.Errorf("%s: write it %s", opt, known)
+		}
+	}
+	if slices.ContainsFunc(refusedArgs, func(r string) bool { return strings.EqualFold(r, opt) }) {
+		return fmt.Errorf("%s is not allowed: it names a file outside the game's own", opt)
+	}
+	return nil
+}
+
+// validateValue checks a value broom passes on without knowing what it means: it must not be a
+// file, another option, or a second console command.
+func validateValue(v string) error {
+	switch {
+	case strings.TrimSpace(v) == "":
+		return errors.New("empty value")
+	case strings.ContainsAny(v, `/\`) || strings.HasPrefix(v, "~"):
+		return fmt.Errorf("%q: paths are not allowed, only files of the game can be named", v)
+	case KindOf(v) != KindUnsupported:
+		return fmt.Errorf("%q: a file goes in files, and in command after an option that loads it", v)
+	case isOption(v):
+		return fmt.Errorf("%q: an option goes in an entry of its own", v)
+	case strings.Contains(v, ";") || strings.ContainsFunc(v, unicode.IsControl):
+		return fmt.Errorf("%q: holds characters the engine's console would act on", v)
+	}
+	return nil
 }
 
 // +exec runs a file of console commands, which is how a game ships the settings its own launcher

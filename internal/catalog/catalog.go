@@ -144,11 +144,23 @@ var managedArgs = []string{"-iwad", "-file", "-deh", "-bex", "-savedir", "-shotd
 // ownArgs are the options broom always adds: not even `command` may use them.
 var ownArgs = []string{"-savedir", "-shotdir"}
 
+// commandFileArgs are the options of `command` whose values are files of the game.
+var commandFileArgs = []string{"-iwad", "-file", "-deh", "-bex", "-config", "+exec"}
+
+// refusedArgs are the other engine options and console commands that name a file, to read or to
+// write. Nothing a game needs, and a way out of its directory.
+var refusedArgs = []string{
+	"-exec", "-optfile", "-playdemo", "-timedemo", "-record", "-loadgame", "-errorlog", "-tracefile", "-dumpdisasm", "-xlat",
+	"+logfile", "+writeini", "+playdemo", "+timedemo", "+record", "+recordmap", "+load", "+save", "+screenshot", "+pullin", "+savereverbs", "+dir",
+}
+
 // engineFiles are what UZDoom loads by itself. The standalone Windows packages ship copies of
 // their own GZDoom, which must never be loaded.
 var engineFiles = []string{"gzdoom.pk3", "uzdoom.pk3", "game_support.pk3", "game_widescreen_gfx.pk3", "lights.pk3", "brightmaps.pk3"}
 
 var (
+	argRe    = regexp.MustCompile(`^[-+][A-Za-z0-9_]+$`)
+	numberRe = regexp.MustCompile(`^[-+]?[0-9]*\.?[0-9]+$`)
 	idRe     = regexp.MustCompile(`^[0-9a-f]{12}$`)
 	sha256Re = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )

@@ -120,13 +120,17 @@ func Args(g catalog.Game, l store.Layout) []string {
 }
 
 // CheckPaths makes sure every absolute path in args stays inside the game's directory or is the
-// shared IWAD. It is the last net: a strange YAML or a bug in broom must not be able to make the
+// shared IWAD, and that there are no relative ones. It is the last net: a strange YAML or a bug in broom must not be able to make the
 // engine read files outside those directories. Symbolic links are resolved, so there is no getting
 // out through one of them either.
 func CheckPaths(args []string, g catalog.Game, l store.Layout) error {
 	roots := []string{resolvePath(l.Game(g.ID)), resolvePath(l.Shared())}
 	for _, a := range args {
 		if !filepath.IsAbs(a) {
+			// broom only ever writes absolute paths, so a relative one came in as something else.
+			if strings.ContainsAny(a, `/\`) || strings.HasPrefix(a, "~") {
+				return fmt.Errorf("path outside the game's directories: %s", a)
+			}
 			continue
 		}
 		p := resolvePath(a)

@@ -184,6 +184,12 @@ func TestCheckPaths(t *testing.T) {
 		t.Error("a path outside the directories should have been rejected")
 	}
 
+	for _, relative := range []string{"../../outside.wad", "sub/outside.wad", `..\outside.wad`, "~/outside.wad"} {
+		if err := CheckPaths([]string{"-file", relative}, g, l); err == nil {
+			t.Errorf("the relative path %q should have been rejected", relative)
+		}
+	}
+
 	otherGame := []string{"-file", filepath.Join(l.Files("bbbbbbbbbbbb"), "mod.wad")}
 	if err := CheckPaths(otherGame, g, l); err == nil {
 		t.Error("another game's directory should have been rejected")

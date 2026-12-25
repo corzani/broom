@@ -348,6 +348,28 @@ func TestValidateCommand(t *testing.T) {
 		{"option managed by broom", func(g *Game) { g.Command = append(g.Command, []string{"-savedir", "/tmp"}) }, "is managed by broom"},
 		{"entry with no option", func(g *Game) { g.Command = append(g.Command, []string{"menu.pk3"}) }, "is not an option"},
 		{"empty entry", func(g *Game) { g.Command = append(g.Command, nil) }, "empty entry"},
+		{"negative number", func(g *Game) { g.Command = append(g.Command, []string{"+set", "gravity", "-1.5"}) }, ""},
+	}
+	for name, group := range map[string][]string{
+		"-file in capitals":         {"-FILE", "menu.pk3"},
+		"+exec in capitals":         {"+EXEC", "game.ini"},
+		"relative path":             {"+set", "x", "../../outside"},
+		"absolute path":             {"+set", "x", "/etc/passwd"},
+		"home path":                 {"+set", "x", "~"},
+		"windows path":              {"+set", "x", `..\outside`},
+		"file as a plain value":     {"-skill", "outside.wad"},
+		"option as a value":         {"-skill", "-file"},
+		"log written elsewhere":     {"+logfile", "outside.txt"},
+		"log in capitals":           {"+LogFile", "outside.txt"},
+		"demo recorded elsewhere":   {"-record", "outside"},
+		"second console command":    {"+set", "x", "1;logfile outside"},
+		"command inside the option": {"+logfile outside.txt"},
+	} {
+		tests = append(tests, struct {
+			name   string
+			modify func(*Game)
+			want   string
+		}{name, func(g *Game) { g.Command = append(g.Command, group) }, "command[3]"})
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -364,6 +386,41 @@ func TestValidateCommand(t *testing.T) {
 				t.Fatalf("error = %v, expected it to contain %q", err, tt.want)
 			}
 		})
+	}
+}
+
+// The short form hands its arguments to the same engine, so the same ways out are closed there.
+func TestValidateLaunch(t *testing.T) {
+	valid := []Launch{
+		{Args: []string{"-noautoload", "+set", "gravity", "-1", "-nomonsters"}},
+		{Map: "E1M1"},
+	}
+	for _, l := range valid {
+		g := validGame()
+		g.Launch = l
+		if err := g.Validate(); err != nil {
+			t.Errorf("%+v: unexpected error: %v", l, err)
+		}
+	}
+
+	refused := []Launch{
+		{Args: []string{"+logfile", "outside.txt"}},
+		{Args: []string{"+exec", "outside.cfg"}},
+		{Args: []string{"+EXEC", "outside"}},
+		{Args: []string{"-exec", "outside"}},
+		{Args: []string{"-noautoload", "../../outside.wad"}},
+		{Args: []string{"outside.wad"}},
+		{Args: []string{"+set x"}},
+		{Args: []string{"+set", "x", "1;quit"}},
+		{Map: "MAP01;quit"},
+		{Map: "../MAP01"},
+	}
+	for _, l := range refused {
+		g := validGame()
+		g.Launch = l
+		if err := g.Validate(); err == nil || !strings.Contains(err.Error(), "launch.") {
+			t.Errorf("%+v: error = %v, expected it to be refused", l, err)
+		}
 	}
 }
 
