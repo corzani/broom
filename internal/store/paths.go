@@ -13,13 +13,7 @@ import (
 )
 
 // DefaultCatalogDir returns $XDG_CONFIG_HOME/broom/catalog.
-func DefaultCatalogDir() (string, error) {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "broom", "catalog"), nil
-}
+func DefaultCatalogDir() (string, error) { return catalog.DefaultDir() }
 
 // DataDir returns $XDG_DATA_HOME/broom, or ~/.local/share/broom when the variable is unset or is
 // not an absolute path (the XDG specification requires it to be ignored).

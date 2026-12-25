@@ -91,6 +91,33 @@ func TestLoadAllMissingDir(t *testing.T) {
 	}
 }
 
+// Nobody has to create the default directory, so a fresh machine has nothing to be told.
+func TestLoadAllMissingDefaultDir(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	t.Setenv("AppData", filepath.Join(home, "config"))
+	dir, err := DefaultDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	games, problems, err := LoadAll(dir, "")
+	if err != nil || len(problems) != 0 || len(games) != 2 {
+		t.Errorf("never created: %d games, problems %+v, err %v", len(games), problems, err)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(home, "gone"), dir); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	if _, problems, err = LoadAll(dir, ""); err != nil || len(problems) != 1 {
+		t.Errorf("broken link: problems %+v, err %v", problems, err)
+	}
+}
+
 // The three layers and their order: what the user wrote wins over what was downloaded, which wins
 // over what is built in. One rule at both joins, so that a correction made by hand is not undone
 // by the next update.

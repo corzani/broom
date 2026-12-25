@@ -20,6 +20,8 @@ const testSHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 func testEnv(t *testing.T) (catalogDir, fakeEngine string) {
 	t.Helper()
 
+	// The catalogue downloaded on this machine must not leak into the tests.
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	catalogDir = t.TempDir()
 	game := `id: a5817a10bfea
 name: Sample

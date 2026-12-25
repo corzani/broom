@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"embed"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"sync"
 )
@@ -58,8 +58,9 @@ var Builtin = sync.OnceValue(func() []Game {
 // entry without recompiling anything and without the next update undoing the fix, and it is the
 // same rule at both joins rather than two rules to remember.
 //
-// A catalogue directory that does not exist is not a fatal error: the other two layers remain, and
-// the fact is reported among the problems. A downloaded catalogue that cannot be read is reported
+// A catalogue directory that does not exist is not a fatal error: the other two layers remain. It
+// is reported among the problems unless it is the default one, which nobody has to create: a
+// directory that was asked for and is not there is more likely a typing mistake. A downloaded catalogue that cannot be read is reported
 // the same way: it is somebody else's file, so a broken one must not stop broom from starting.
 func LoadAll(dir, cached string) (games []Game, problems []Problem, err error) {
 	user, problems, err := Load(dir)
@@ -67,10 +68,12 @@ func LoadAll(dir, cached string) (games []Game, problems []Problem, err error) {
 		if !errors.Is(err, fs.ErrNotExist) {
 			return nil, nil, err
 		}
-		problems = append(problems, Problem{
-			Path: dir,
-			Err:  fmt.Errorf("the catalogue directory does not exist: create the games' YAML files, or use --catalog"),
-		})
+		if !neverCreated(dir) {
+			problems = append(problems, Problem{
+				Path: dir,
+				Err:  errors.New("the catalogue directory does not exist: create the games' YAML files, or use --catalog"),
+			})
+		}
 	}
 
 	downloaded, problem := loadCached(cached)
@@ -92,6 +95,26 @@ func LoadAll(dir, cached string) (games []Game, problems []Problem, err error) {
 	}
 	Sort(games)
 	return games, problems, nil
+}
+
+// DefaultDir returns $XDG_CONFIG_HOME/broom/catalog.
+func DefaultDir() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "broom", "catalog"), nil
+}
+
+// neverCreated says whether dir is the default directory and simply is not there. Lstat, because a
+// link whose target has gone also reads as missing, and that one is a fault worth reporting.
+func neverCreated(dir string) bool {
+	def, err := DefaultDir()
+	if err != nil || filepath.Clean(dir) != def {
+		return false
+	}
+	_, err = os.Lstat(dir)
+	return errors.Is(err, fs.ErrNotExist)
 }
 
 // loadCached reads the downloaded catalogue. Absent is the ordinary case and not a problem: broom

@@ -23,6 +23,8 @@ const sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 func testEnv(t *testing.T) (catalogDir string, l store.Layout) {
 	t.Helper()
 
+	// The catalogue downloaded on this machine must not leak into the tests.
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	catalogDir = t.TempDir()
 	write := func(name, content string) {
 		if err := os.WriteFile(filepath.Join(catalogDir, name), []byte(content), 0o644); err != nil {

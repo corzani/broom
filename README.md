@@ -39,11 +39,9 @@ make install    # builds broom and copies it to ~/.local/bin
 
 ## Use
 
-Fetch the catalogue once, then open broom. The first line makes the folder for your own games, which
-broom reports as missing otherwise:
+Fetch the catalogue once, then open broom:
 
 ```sh
-mkdir -p ~/.config/broom/catalog
 broom catalog --update
 broom
 ```
@@ -101,8 +99,8 @@ Freedoom Phase 1 and Phase 2 are built in.
 
 ### Adding a game
 
-Put a YAML file in `~/.config/broom/catalog/`. Your own files win over the downloaded catalogue
-when two entries share an id.
+Put a YAML file in `~/.config/broom/catalog/`, creating the folder if it is not there. Your own
+files win over the downloaded catalogue when two entries share an id.
 
 ```yaml
 id: 7f3a9c2e41b0          # from `broom newid`; never change it afterwards
