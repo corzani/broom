@@ -34,7 +34,7 @@ build: ## Build ./broom
 # separate binary and a separate target: cmd/broom stays pure Go and keeps cross-compiling, and
 # only this one wants a C toolchain and the X11 and GL development packages.
 gui: ## Build ./broom-gui (needs cgo, plus the libGL and libX11 headers)
-	CGO_ENABLED=1 go build -o $(GUIBIN) ./cmd/broom-gui
+	CGO_ENABLED=1 go build -ldflags="$(LDFLAGS)" -o $(GUIBIN) ./cmd/broom-gui
 
 run: build ## Build and open the TUI
 	./$(BIN)
