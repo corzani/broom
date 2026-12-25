@@ -1,6 +1,8 @@
-# On master and on pull requests: the checks, with the Flatpak built and installed among them.
-# On the release branch, once all of that passes: the minor version goes up by one, is committed and
-# tagged there, and the release goes out with the programs, the Flatpak and its archive on Pages.
+# On master and on pull requests: only the checks.
+# On the release branch: the checks, the programs for every platform and the Flatpak, installed and
+# tried. If all of that passes the minor version goes up by one, is committed and tagged there, and
+# the release goes out with its archive on Pages.
+# Started by hand it builds the packages from any branch, without publishing them.
 name: CI
 
 on:
@@ -39,6 +41,9 @@ jobs:
       - run: go mod tidy -diff
       - run: go mod verify
       - run: make vet
+      # The packages are only built to be released, so what would not compile elsewhere is caught here.
+      - run: GOOS=windows CGO_ENABLED=0 go vet ./cmd/broom
+      - run: GOOS=darwin CGO_ENABLED=0 go vet ./cmd/broom
       - run: make bundle-check
       - run: make catalog
 
@@ -58,6 +63,7 @@ jobs:
 
   build:
     name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
+    if: github.ref == 'refs/heads/release' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
