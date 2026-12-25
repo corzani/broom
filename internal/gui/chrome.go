@@ -67,12 +67,11 @@ func (g *grid) hero(w, h float32) {
 	g.fill(x, y+g.px(6), g.px(4), g.px(52), g.px(2), g.ambientOr(accent), 1)
 
 	x += g.px(20)
-	room := int((w - x - g.px(side) - g.px(300)) / (float32(g.px(titleSize)) * 0.52))
 	// Inter Display at this size wants its letters closed up, or a long title reads as a row of
 	// separate capitals rather than as words.
-	title := g.labels.get(short(game.Name, room), display, float64(g.px(titleSize)), ink,
-		float64(-g.px(1.2)))
-	g.blit(title, x, y)
+	size, track := float64(g.px(titleSize)), float64(-g.px(1.2))
+	name := g.labels.fit(game.Name, display, size, track, w-x-g.px(side))
+	g.blitFrom(g.labels.get(name, display, size, ink, track), x, y-g.px(14), 1)
 
 	cx, cy := x, y+g.px(66)
 	for i, f := range g.facts(here, true) {
@@ -81,20 +80,14 @@ func (g *grid) hero(w, h float32) {
 	}
 
 	// The search takes this line when it is open: somebody typing is reading what they have typed.
-	if d := strings.TrimSpace(game.Description); d != "" && !g.searching {
-		size := float64(g.px(bodySize))
-		cols := int((w - x - g.px(side) - g.px(340)) / float32(size*0.5))
-		if lines := wrap(d, cols); len(lines) > 0 {
-			text := lines[0]
-			if len(lines) > 1 {
-				text = short(d, cols)
-			}
-			g.blit(g.labels.get(text, regular, size, soft, 0), x, y+g.px(108))
-		}
+	if g.searching {
+		return
 	}
-
-	if !g.searching {
-		g.keys(w, h)
+	end := g.keys(w, h)
+	if d := strings.Join(strings.Fields(game.Description), " "); d != "" {
+		size := float64(g.px(bodySize))
+		text := g.labels.fit(d, regular, size, 0, end-g.px(32)-x)
+		g.blitFrom(g.labels.get(text, regular, size, soft, 0), x, y+g.px(108), 1)
 	}
 }
 
@@ -115,8 +108,9 @@ func (g *grid) chip(text string, x, y float32, hot bool, fade float32) float32 {
 }
 
 // keys draws the keys as keys, which is the one convention that says "press this" without writing
-// "press". The key that shows the unread files is offered only when there are some.
-func (g *grid) keys(w, h float32) {
+// "press". The key that shows the unread files is offered only when there are some. It returns
+// where they begin, which is where the description has to stop.
+func (g *grid) keys(w, h float32) float32 {
 	size := float64(g.px(smallSize))
 	pale := color.RGBA{244, 242, 252, 255}
 
@@ -135,7 +129,8 @@ func (g *grid) keys(w, h float32) {
 		total += caps[i] + g.px(9) + float32(t.w) + g.px(26)
 	}
 
-	x := w - g.px(side) - total + g.px(26)
+	left := w - g.px(side) - total + g.px(26)
+	x := left
 	y := h - g.px(heroH) + g.px(122)
 	height := g.px(28)
 	for i, p := range pieces {
@@ -147,6 +142,7 @@ func (g *grid) keys(w, h float32) {
 		g.blitOn(t, x+caps[i]+g.px(9), y+height/2)
 		x += caps[i] + g.px(9) + float32(t.w) + g.px(26)
 	}
+	return left
 }
 
 // searchBar takes the line the description was on rather than one of its own, so opening it does
@@ -212,6 +208,10 @@ func (g *grid) blitFade(l label, x, y, fade float32) {
 		tex: l.tex, x: x, y: y, w: float32(l.w), h: float32(l.h), fade: fade,
 	}, g.screenW, g.screenH)
 }
+
+// blitFrom starts the letters at x, not the empty edge around them: lines of different sizes would
+// not line up otherwise.
+func (g *grid) blitFrom(l label, x, y, fade float32) { g.blitFade(l, x-float32(l.pad), y, fade) }
 
 // blitOn centres a label on a line rather than hanging it from its top.
 func (g *grid) blitOn(l label, x, mid float32) {

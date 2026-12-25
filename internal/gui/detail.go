@@ -166,16 +166,16 @@ func (g *grid) pageText(r rect, id int, game catalog.Game, fade float32) {
 	// important than a short one, which is backwards.
 	size := float64(g.px(58))
 	for _, line := range wrap(game.Name, max(int(r.w/float32(size*0.5)), 8)) {
-		g.blitFade(g.labels.get(line, display, size, ink, float64(-g.px(1.4))), r.x, y, fade)
+		g.blitFrom(g.labels.get(line, display, size, ink, float64(-g.px(1.4))), r.x, y, fade)
 		y += float32(size) * 1.12
 		if y > r.y+float32(size)*2.4 {
 			break
 		}
 	}
-	y += g.px(8)
+	y += g.px(16)
 
 	if a := strings.TrimSpace(game.Author); a != "" {
-		g.blitFade(g.labels.get(a, semibold, float64(g.px(19)), faded, 0), r.x, y, fade)
+		g.blitFrom(g.labels.get(a, semibold, float64(g.px(19)), faded, 0), r.x, y, fade)
 		y += g.px(38)
 	}
 
@@ -193,7 +193,7 @@ func (g *grid) pageText(r rect, id int, game catalog.Game, fade float32) {
 			if i == 5 {
 				break
 			}
-			g.blitFade(g.labels.get(line, regular, s, soft, 0), r.x, y, fade)
+			g.blitFrom(g.labels.get(line, regular, s, soft, 0), r.x, y, fade)
 			y += g.px(28)
 		}
 	}
@@ -241,12 +241,12 @@ func (g *grid) rowsFor(id int, game catalog.Game) [][2]string {
 }
 
 func (g *grid) row(x, y, w float32, label, value string, fade float32) {
-	g.blitFade(g.labels.get(label, semibold, float64(g.px(12)), faded, float64(g.px(1.6))),
+	g.blitFrom(g.labels.get(label, semibold, float64(g.px(12)), faded, float64(g.px(1.6))),
 		x, y+g.px(4), fade)
 
-	room := int((w - g.px(labelCol)) / float32(g.px(17)*0.52))
-	v := g.labels.get(short(value, max(room, 8)), regular, float64(g.px(17)), ink, 0)
-	g.blitFade(v, x+g.px(labelCol), y, fade)
+	size := float64(g.px(17))
+	v := g.labels.get(g.labels.fit(value, regular, size, 0, w-g.px(labelCol)), regular, size, ink, 0)
+	g.blitFrom(v, x+g.px(labelCol), y, fade)
 }
 
 // diskUsage counts an unreadable directory as nothing: the number is a courtesy, not a fact

@@ -28,3 +28,29 @@ func TestRasteriseDump(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestFitStaysInsideItsRoom(t *testing.T) {
+	f, err := newFonts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := "Free and complete megawad compatible with Doom II: 32 maps with original graphics"
+	for _, w := range []weight{regular, semibold, display} {
+		for _, track := range []float64{-1.2, 0, 1.6} {
+			face := f.face(w, 17)
+			whole := width(face, []rune(long), track)
+			if got := fit(face, long, track, whole); got != long {
+				t.Errorf("text that fits was cut to %q", got)
+			}
+			for _, room := range []float64{60, 200, 400} {
+				got := fit(face, long, track, room)
+				if n := width(face, []rune(got), track); n > room {
+					t.Errorf("weight %d, track %v: %q is %.1f wide in a room of %.0f", w, track, got, n, room)
+				}
+				if len(got) < 7 || got[:3] != long[:3] {
+					t.Errorf("room %.0f left only %q", room, got)
+				}
+			}
+		}
+	}
+}
