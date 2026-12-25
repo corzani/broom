@@ -64,6 +64,12 @@ func TestStartRefusesWhatIsNotInstalled(t *testing.T) {
 	if g.running || g.done != nil {
 		t.Error("start ran something for a game that is not installed")
 	}
+	// It is fetched instead, and the directory cannot go away while that is still writing to it.
+	select {
+	case <-g.installed:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the installation never came back")
+	}
 }
 
 // With no engine found there is nothing to run it with, whatever the state of the game.

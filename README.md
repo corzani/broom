@@ -76,7 +76,7 @@ broom iwad --download         # download Freedoom, which most of the catalogue r
 ## The graphical shelf
 
 `broom-gui` shows the same games as a wall of covers. It is a separate program because it uses
-OpenGL, which needs a C compiler and the development headers for libGL and X11.
+OpenGL, which needs a C and C++ compiler and the development headers for libGL and X11.
 
 ```sh
 make gui
@@ -142,7 +142,7 @@ make check    # formatting, vet, tests, and whether catalog.yaml is up to date
 make help     # every target
 ```
 
-`make check` covers `broom-gui` too, so it needs the same C compiler and headers.
+`make check` covers `broom-gui` too, so it needs the same compilers and headers.
 
 ## Licence
 
