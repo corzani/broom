@@ -20,7 +20,7 @@ untested.
 
 ## Install
 
-You need [Go](https://go.dev/dl/) 1.26.8 or newer, and UZDoom: either `uzdoom` on your `PATH`, or
+You need [Go](https://go.dev/dl/) 1.26.12 or newer, and UZDoom: either `uzdoom` on your `PATH`, or
 the Flatpak, which broom finds by itself:
 
 ```sh
