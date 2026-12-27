@@ -1,6 +1,12 @@
+<p align="center"><img src="packaging/flatpak/icon.svg" width="128" height="128" alt="A broom, the icon of the project"></p>
+
 # broom
 
-A launcher and store for [UZDoom](https://github.com/UZDoom/UZDoom) games and mods, in the terminal.
+A launcher and store for [UZDoom](https://github.com/UZDoom/UZDoom) games and mods, in the terminal
+and with a graphical shelf. The project's page is
+[corzani.github.io/broom](https://corzani.github.io/broom/).
+
+![The graphical shelf, with the covers of Freedoom Phase 1 and Phase 2](packaging/pages/shelf.webp)
 
 Every game is described by a small YAML file. broom downloads what the game needs, checks it
 against the sha256 written in that file, installs it, and starts the engine with the right command
@@ -121,16 +127,15 @@ make gui
 
 Arrows move, `enter` opens a game and then installs or plays it, `s` searches, `esc` goes back.
 
+![The page of a game, with its cover, the start button and where it is installed](packaging/pages/detail.webp)
+
+The artwork in these pictures is by the [Freedoom project](https://freedoom.github.io/), under the
+BSD licence.
+
 ## The catalogue
 
-The published catalogue currently holds:
-
-- The Adventures of Square
-- Ashes 2063: Enriched Edition
-- Ashes: Afterglow
-- Ashes: Hard Reset
-
-Freedoom Phase 1 and Phase 2 are built in.
+Freedoom Phase 1 and Phase 2 are built in, and the published catalogue adds The Adventures of
+Square. It is short because a game only goes in when its files have an address that lasts.
 
 ### Adding a game
 
@@ -157,7 +162,7 @@ command:
 
 To propose a game for the published catalogue, add its file to `catalog/`, run `make bundle` to
 rebuild `catalog.yaml`, and open a pull request. The files must be downloadable from a public
-address.
+address that does not expire, which rules out ModDB's mirror links.
 
 ## Where things are kept
 

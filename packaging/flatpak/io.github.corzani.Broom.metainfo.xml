@@ -15,6 +15,16 @@
   <launchable type="desktop-id">io.github.corzani.Broom.desktop</launchable>
   <url type="homepage">https://github.com/corzani/broom</url>
   <url type="bugtracker">https://github.com/corzani/broom/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The shelf of games</caption>
+      <image type="source" width="1600" height="900">https://raw.githubusercontent.com/corzani/broom/master/packaging/pages/shelf.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>The page of a game</caption>
+      <image type="source" width="1600" height="900">https://raw.githubusercontent.com/corzani/broom/master/packaging/pages/detail.webp</image>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1">
     <content_attribute id="violence-fantasy">intense</content_attribute>
     <content_attribute id="violence-bloodshed">intense</content_attribute>

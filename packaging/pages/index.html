@@ -39,8 +39,8 @@ nav img{width:44px;height:44px}
 .lead .note{font-size:15px;margin-top:12px}
 code,pre{font-family:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
 .shot{background:linear-gradient(var(--red) 55%,var(--night) 55%);padding-block:clamp(28px,4vw,52px) 0}
-.shot img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 50px #0009}
-.shot figcaption{font-size:14px;color:var(--soft);padding-top:12px}
+.shot img,.wide{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 50px #0009}
+figcaption{font-size:14px;color:var(--soft);padding-top:12px}
 figure{margin:0}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px clamp(28px,5vw,64px)}
 .facts p,.games span,.plain p{color:var(--soft)}
@@ -49,8 +49,8 @@ figure{margin:0}
 .games li{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:2px 32px;padding:14px 0;border-bottom:1px solid #ffffff2b}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:40px clamp(28px,5vw,72px)}
 .plain p+p{margin-top:14px}
-pre{margin:18px 0 0;padding:18px;background:var(--deep);border-radius:12px;overflow-x:auto;font-size:14.5px;line-height:1.7}
-footer{font-size:14px;color:var(--soft);background:var(--deep)}
+pre{margin:18px 0 0;padding:18px;background:var(--night);border-radius:12px;overflow-x:auto;font-size:14.5px;line-height:1.7}
+footer{font-size:14px;color:var(--soft);background:var(--night)}
 footer p{max-width:none}footer p+p{margin-top:8px}
 </style>
 </head>
@@ -97,14 +97,19 @@ footer p{max-width:none}footer p+p{margin-top:8px}
     <ul class="games">
       <li><b>Freedoom Phase 1</b><span>Four episodes, compatible with Doom</span></li>
       <li><b>Freedoom Phase 2</b><span>32 maps, compatible with Doom II</span></li>
-      <li><b>Ashes 2063: Enriched Edition</b><span>First episode of Ashes, with Dead Man Walking</span></li>
-      <li><b>Ashes: Afterglow</b><span>Second episode of Ashes</span></li>
-      <li><b>Ashes: Hard Reset</b><span>Another chapter of Ashes</span></li>
       <li><b>The Adventures of Square</b><span>A game of its own, episodes 1 and 2</span></li>
     </ul>
   </section>
 
   <section class="band">
+    <h2>A page for every game</h2>
+    <figure>
+      <img class="wide" src="detail.webp" width="1600" height="900" loading="lazy" alt="The page of Freedoom Phase 2: its cover, the start button, the description and where it is installed">
+      <figcaption>Install, start and see where everything is kept.</figcaption>
+    </figure>
+  </section>
+
+  <section class="band deep">
     <div class="two">
       <div class="plain">
         <h2>From the terminal</h2>

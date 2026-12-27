@@ -43,6 +43,6 @@ IsRuntime=false
 GPGKey=$gpgkey
 EOF
 sed "s|https://corzani.github.io/broom|$url|g" packaging/pages/index.html > "$out/index.html"
-cp packaging/pages/shelf.webp packaging/flatpak/icon.svg internal/gui/fonts/*.ttf "$out"
+cp packaging/pages/*.webp packaging/flatpak/icon.svg internal/gui/fonts/*.ttf "$out"
 cp internal/gui/fonts/LICENSE.txt "$out/Inter-LICENSE.txt"
 touch "$out/.nojekyll"
