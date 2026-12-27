@@ -134,8 +134,10 @@ BSD licence.
 
 ## The catalogue
 
-Freedoom Phase 1 and Phase 2 are built in. The published catalogue is empty for now: a game goes in
-when its author agrees and its files have an address that lasts.
+Freedoom Phase 1 and Phase 2 are built in, and the published catalogue adds
+[The Adventures of Square](http://adventuresofsquare.com) by BigBrik Games, under
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). A game goes in when its licence or
+its author allows it, and its files have an address that lasts.
 
 ### Adding a game
 
