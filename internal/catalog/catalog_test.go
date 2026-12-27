@@ -610,17 +610,22 @@ func TestLoadMissingDir(t *testing.T) {
 	}
 }
 
-// The example catalogue in the repository has to stay valid.
-func TestExampleCatalog(t *testing.T) {
-	games, problems, err := Load(filepath.Join("..", "..", "catalog"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range problems {
-		t.Errorf("%s: %v", p.Path, p.Err)
-	}
-	if len(games) == 0 {
-		t.Error("the example catalogue is empty")
+// The catalogues in the repository have to stay valid. The published one may be empty: a game is
+// only in it with its author's consent.
+func TestRepositoryCatalogs(t *testing.T) {
+	published := filepath.Join("..", "..", "catalog")
+	examples := filepath.Join(published, "examples")
+	for _, dir := range []string{published, examples} {
+		games, problems, err := Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range problems {
+			t.Errorf("%s: %v", p.Path, p.Err)
+		}
+		if dir == examples && len(games) == 0 {
+			t.Error("there are no examples")
+		}
 	}
 }
 

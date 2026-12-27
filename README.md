@@ -98,9 +98,9 @@ The same things can be done without the interface, using the id that `broom list
 
 ```sh
 broom list
-broom install a5817a10bfea
-broom play a5817a10bfea
-broom cmdline a5817a10bfea    # print the engine's command line without running it
+broom install ID
+broom play ID
+broom cmdline ID              # print the engine's command line without running it
 broom iwad                    # which IWADs the catalogue needs, and whether you have them
 broom iwad --download         # download Freedoom, which most of the catalogue runs on
 ```
@@ -134,8 +134,8 @@ BSD licence.
 
 ## The catalogue
 
-Freedoom Phase 1 and Phase 2 are built in, and the published catalogue adds The Adventures of
-Square. It is short because a game only goes in when its files have an address that lasts.
+Freedoom Phase 1 and Phase 2 are built in. The published catalogue is empty for now: a game goes in
+when its author agrees and its files have an address that lasts.
 
 ### Adding a game
 
@@ -158,7 +158,7 @@ command:
 ```
 
 `broom validate` checks your files and reports everything wrong with them. The entries in
-[`catalog/`](catalog) are working examples.
+[`catalog/examples/`](catalog/examples) are working examples.
 
 To propose a game for the published catalogue, add its file to `catalog/`, run `make bundle` to
 rebuild `catalog.yaml`, and open a pull request. The files must be downloadable from a public
@@ -196,6 +196,8 @@ When every check passes, the CI raises the minor version, tags it, publishes the
 the signed Flatpak archive on GitHub Pages. Afterwards bring the version back to `master` with
 `git fetch && git merge --ff-only origin/release && git push`. The key is the `FLATPAK_GPG_KEY`
 secret; its public half is `packaging/flatpak/broom-repo.gpg`.
+
+A change to `packaging/pages` goes online by itself from `master`, without a release.
 
 ## Licence
 

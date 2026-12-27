@@ -68,7 +68,7 @@ catalog: build ## Validate the YAML files shipped in catalog/
 # committed rather than maintained by hand: catalog/ stays the single place an entry is edited, and
 # bundle-check makes the copy impossible to forget.
 bundle: ## Rebuild catalog.yaml from catalog/*.yaml
-	@{ first=1; for f in catalog/*.yaml; do \
+	@{ first=1; for f in $(wildcard catalog/*.yaml); do \
 		if [ $$first -eq 0 ]; then echo "---"; fi; first=0; cat "$$f"; \
 	done; } > $(BUNDLE)
 	@echo "$(BUNDLE): $$(grep -c '^id:' $(BUNDLE)) game(s)"
