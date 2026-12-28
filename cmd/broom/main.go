@@ -625,7 +625,7 @@ func coverCmd(args []string, stdout, stderr io.Writer) int {
 		return code
 	}
 
-	img, from, err := art.First(l.CoverCandidates(g))
+	img, from, err := l.Cover(g)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -762,6 +762,13 @@ func catalogCmd(args []string, stdout, stderr io.Writer) int {
 			what = "updated"
 		}
 		fmt.Fprintf(stdout, "%s: %d game(s) in %s\n", what, n, path)
+		if dir, err := store.CachedCovers(); err == nil {
+			if _, err := fetch.Covers(context.Background(), *url, path, dir, fetch.Options{
+				Log: func(s string) { fmt.Fprintln(stderr, s) },
+			}); err != nil {
+				fmt.Fprintln(stderr, "warning: covers:", err)
+			}
+		}
 		return exitOK
 	}
 

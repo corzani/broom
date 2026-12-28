@@ -2,13 +2,16 @@
 package store
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 
+	"broom/internal/art"
 	"broom/internal/catalog"
 )
 
@@ -55,6 +58,15 @@ func CachedCatalog() (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, "broom", "catalog.yaml"), nil
+}
+
+// CachedCovers returns the directory of the pictures downloaded along with the catalogue.
+func CachedCovers() (string, error) {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "broom", "covers"), nil
 }
 
 // Layout works out broom's data paths starting from the data directory.
@@ -146,10 +158,18 @@ func (l Layout) Remove(id string, keepSaves bool) error {
 // its own title and not the IWAD's.
 func (l Layout) CoverCandidates(g catalog.Game) []string {
 	var paths []string
+	// The user's own choice comes first: covers/<id>.png or .jpg, beside the entry.
+	if filepath.IsAbs(g.Source) || filepath.Ext(g.Source) != "" {
+		beside := filepath.Join(filepath.Dir(g.Source), "covers", g.ID)
+		paths = appendExisting(paths, beside+".png", beside+".jpg")
+	}
 	// A picture the entry names comes before anything read out of the game, because it was named
 	// for exactly this and the game may have no title screen at all to fall back on.
 	if g.Cover != "" {
 		paths = append(paths, filepath.Join(l.Files(g.ID), filepath.FromSlash(g.Cover)))
+	}
+	if dir, err := CachedCovers(); err == nil {
+		paths = appendExisting(paths, filepath.Join(dir, g.ID+".png"))
 	}
 	installed := g.InstalledFiles()
 	for i := len(installed) - 1; i >= 0; i-- {
@@ -159,6 +179,28 @@ func (l Layout) CoverCandidates(g catalog.Game) []string {
 		paths = append(paths, filepath.Join(l.Shared(), catalog.IWADs[key]))
 	}
 	return paths
+}
+
+func appendExisting(paths []string, candidates ...string) []string {
+	for _, p := range candidates {
+		if _, err := os.Stat(p); err == nil {
+			paths = append(paths, p)
+		}
+	}
+	return paths
+}
+
+// Cover returns the picture of game g and where it came from. Nothing has to be installed.
+func (l Layout) Cover(g catalog.Game) (image.Image, string, error) {
+	img, from, err := art.First(l.CoverCandidates(g))
+	if err == nil {
+		return img, from, nil
+	}
+	if b := catalog.BuiltinCover(g.ID); b != nil {
+		img, _, err := image.Decode(bytes.NewReader(b))
+		return img, "broom itself", err
+	}
+	return nil, "", err
 }
 
 // Install is the installation state of a game.

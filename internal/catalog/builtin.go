@@ -15,7 +15,7 @@ import (
 // builtinFS holds the games broom always offers, without the user writing a YAML. They are free
 // games played with the shared IWAD alone.
 //
-//go:embed builtin/*.yaml
+//go:embed builtin/*.yaml builtin/*.png builtin/COPYING-freedoom.txt
 var builtinFS embed.FS
 
 // Builtin returns the games built into the binary. An error here would be a defect of the project,
@@ -28,6 +28,9 @@ var Builtin = sync.OnceValue(func() []Game {
 
 	games := make([]Game, 0, len(entries))
 	for _, e := range entries {
+		if path.Ext(e.Name()) != ".yaml" {
+			continue
+		}
 		name := path.Join("builtin", e.Name())
 		b, err := fs.ReadFile(builtinFS, name)
 		if err != nil {
@@ -46,6 +49,13 @@ var Builtin = sync.OnceValue(func() []Game {
 	Sort(games)
 	return games
 })
+
+// BuiltinCover returns the PNG of a built-in game, or nil: its own title screen is inside an IWAD
+// that may not have been downloaded yet.
+func BuiltinCover(id string) []byte {
+	b, _ := builtinFS.ReadFile("builtin/" + id + ".png")
+	return b
+}
 
 // LoadAll merges the three places a game can come from, in this order of precedence:
 //

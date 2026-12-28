@@ -16,7 +16,6 @@ import (
 	"github.com/go-gl/gl/v3.3-core/gl"
 	"github.com/go-gl/glfw/v3.3/glfw"
 
-	"broom/internal/art"
 	"broom/internal/catalog"
 	"broom/internal/engine"
 	"broom/internal/store"
@@ -293,7 +292,7 @@ func writePNG(path string, w, h int) error {
 }
 
 func coverOf(g catalog.Game, l store.Layout) image.Image {
-	img, _, err := art.First(l.CoverCandidates(g))
+	img, _, err := l.Cover(g)
 	if err != nil {
 		return nil
 	}
