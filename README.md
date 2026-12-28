@@ -119,6 +119,9 @@ Downloading from a torrent shows your IP address to the other peers either way.
 `broom-gui` shows the same games as a wall of covers. It is a separate program because it uses
 OpenGL, which needs a C and C++ compiler and the development headers for libGL and X11.
 
+Covers are there before a game is installed: they come with the catalogue. For an entry of your own,
+put the picture beside it, in `covers/<id>.png` or `.jpg`.
+
 ```sh
 make gui
 ./broom-gui               # full screen
@@ -134,10 +137,17 @@ BSD licence.
 
 ## The catalogue
 
-Freedoom Phase 1 and Phase 2 are built in, and the published catalogue adds
-[The Adventures of Square](http://adventuresofsquare.com) by BigBrik Games, under
-[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). A game goes in when its licence or
-its author allows it, and its files have an address that lasts.
+Freedoom Phase 1 and Phase 2 are built in, and the published catalogue adds:
+
+- [The Adventures of Square](http://adventuresofsquare.com) by BigBrik Games, under
+  [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/);
+- [REKKR](https://www.gamers.org/pub/idgames/levels/doom/megawads/rekkr.txt) by Revae, under
+  [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/);
+- [Urban Brawl: Action Doom 2](https://www.gamers.org/pub/idgames/levels/doom2/Ports/a-c/action2.txt)
+  by Stephen "Scuba" Browning, free to share and never to sell.
+
+None of them needs a file from the original Doom. A game goes in when its licence or its author
+allows it, and its files have an address that lasts.
 
 ### Adding a game
 

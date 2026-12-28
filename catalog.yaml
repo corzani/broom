@@ -2,9 +2,10 @@ id: a5817a10bfea
 name: The Adventures of Square
 author: BigBrik Games
 description: |
-  Standalone game on the GZDoom engine: episodes 1 and 2, version 2.1 (2019).
-  No Doom IWAD is needed: square1.pk3 is the IWAD itself.
-  Licence: CC BY-NC 4.0. Home page: adventuresofsquare.com.
+  Doctor Octagon has been kidnapped by the Circle of Evil, and only Square can get him back.
+  A colourful shooter full of terrible puns: nineteen levels, and three secret ones, over two
+  episodes. It is a game of its own, so no Doom is needed.
+  Version 2.1, licence CC BY-NC 4.0. More at adventuresofsquare.com.
 files:
   # Mirror #2 of the official downloads page, 42 MiB, the only one of the three on https. The licence
   # is LICENSE.txt inside square1.pk3. The archive also holds CHANGELOG.txt, which the game does not
@@ -17,3 +18,45 @@ files:
         sha256: "d076ed44f8d4ec11b2d68f95bd851192e8c7b4a103417e2558825d51447b6901"
 command:
   - [-iwad, square1.pk3]
+---
+id: 0f12d9764382
+name: REKKR
+author: Revae
+description: |
+  A Viking total conversion of Doom, with its own weapons, monsters, graphics and music over 36
+  levels. It runs on Freedoom Phase 1, which is free.
+  Version 1.17, licence CC BY-NC 4.0. Released on idgames.
+command:
+  - [-iwad, freedoom1]
+  - [-file, REKKR.wad]
+  - [-deh, REKKR.deh]
+files:
+  # idgames, from one of its mirrors. The licence is in REKKR.txt inside the archive.
+  - url: https://www.gamers.org/pub/idgames/levels/doom/megawads/rekkr.zip
+    sha256: "c28a32699a58c976c135f8d5bcc270f2801a88019fc8a1d7b4805a54cb0b8429"
+    size: 14152590
+    load:
+      - path: REKKR.wad
+        sha256: "fadf0b0ddb492c56e19ba5f56c8ac2e77413f287e8436cbcab31f2d41d7e9b0f"
+      - path: REKKR.deh
+        sha256: "8f99e53fdca663b89f5fcb4cafa2c30f747f75c668e6e8b5ce10866168f1cea2"
+---
+id: 2ad8b444c5ad
+name: "Urban Brawl: Action Doom 2"
+author: Stephen "Scuba" Browning
+description: |
+  Contract killers have taken your daughter, and you go and get her back with your fists. A beat-em-up
+  drawn like a comic book, with nine levels and two more from Dead of Winter. It is a game of its own,
+  so no Doom is needed.
+  Free to share, never to sell. Released on idgames, 2021 edition.
+command:
+  - [-iwad, action2.wad]
+files:
+  # idgames, from one of its mirrors. The text file in the archive allows distributing action2.wad
+  # whole and free of charge.
+  - url: https://www.gamers.org/pub/idgames/levels/doom2/Ports/a-c/action2.zip
+    sha256: "69414878483ed05b0ed39fc15f3b0affb2e7de9b154d9a9064eacb884f28c45c"
+    size: 104770855
+    load:
+      - path: action2.wad
+        sha256: "519844764bdf262b71f8ebefe48726e1b15077908ad4055cb8e07834c1596f1c"

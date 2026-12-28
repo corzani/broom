@@ -2,9 +2,10 @@ id: a5817a10bfea
 name: The Adventures of Square
 author: BigBrik Games
 description: |
-  Standalone game on the GZDoom engine: episodes 1 and 2, version 2.1 (2019).
-  No Doom IWAD is needed: square1.pk3 is the IWAD itself.
-  Licence: CC BY-NC 4.0. Home page: adventuresofsquare.com.
+  Doctor Octagon has been kidnapped by the Circle of Evil, and only Square can get him back.
+  A colourful shooter full of terrible puns: nineteen levels, and three secret ones, over two
+  episodes. It is a game of its own, so no Doom is needed.
+  Version 2.1, licence CC BY-NC 4.0. More at adventuresofsquare.com.
 files:
   # Mirror #2 of the official downloads page, 42 MiB, the only one of the three on https. The licence
   # is LICENSE.txt inside square1.pk3. The archive also holds CHANGELOG.txt, which the game does not

@@ -1,0 +1,21 @@
+id: 0f12d9764382
+name: REKKR
+author: Revae
+description: |
+  A Viking total conversion of Doom, with its own weapons, monsters, graphics and music over 36
+  levels. It runs on Freedoom Phase 1, which is free.
+  Version 1.17, licence CC BY-NC 4.0. Released on idgames.
+command:
+  - [-iwad, freedoom1]
+  - [-file, REKKR.wad]
+  - [-deh, REKKR.deh]
+files:
+  # idgames, from one of its mirrors. The licence is in REKKR.txt inside the archive.
+  - url: https://www.gamers.org/pub/idgames/levels/doom/megawads/rekkr.zip
+    sha256: "c28a32699a58c976c135f8d5bcc270f2801a88019fc8a1d7b4805a54cb0b8429"
+    size: 14152590
+    load:
+      - path: REKKR.wad
+        sha256: "fadf0b0ddb492c56e19ba5f56c8ac2e77413f287e8436cbcab31f2d41d7e9b0f"
+      - path: REKKR.deh
+        sha256: "8f99e53fdca663b89f5fcb4cafa2c30f747f75c668e6e8b5ce10866168f1cea2"

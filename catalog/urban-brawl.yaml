@@ -1,0 +1,19 @@
+id: 2ad8b444c5ad
+name: "Urban Brawl: Action Doom 2"
+author: Stephen "Scuba" Browning
+description: |
+  Contract killers have taken your daughter, and you go and get her back with your fists. A beat-em-up
+  drawn like a comic book, with nine levels and two more from Dead of Winter. It is a game of its own,
+  so no Doom is needed.
+  Free to share, never to sell. Released on idgames, 2021 edition.
+command:
+  - [-iwad, action2.wad]
+files:
+  # idgames, from one of its mirrors. The text file in the archive allows distributing action2.wad
+  # whole and free of charge.
+  - url: https://www.gamers.org/pub/idgames/levels/doom2/Ports/a-c/action2.zip
+    sha256: "69414878483ed05b0ed39fc15f3b0affb2e7de9b154d9a9064eacb884f28c45c"
+    size: 104770855
+    load:
+      - path: action2.wad
+        sha256: "519844764bdf262b71f8ebefe48726e1b15077908ad4055cb8e07834c1596f1c"
